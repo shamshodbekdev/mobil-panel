@@ -26,12 +26,26 @@ export function relativeTime(iso: string, locale: Locale, now = Date.now()): str
   if (!Number.isFinite(t)) return "";
   const diff = Math.round((t - now) / 1000);
   const abs = Math.abs(diff);
+  if (locale === "uz" && abs < 86400 * 30) return uzbekRelative(diff);
   const rtf = new Intl.RelativeTimeFormat(tags[locale], { numeric: "auto" });
   if (abs < 60) return rtf.format(diff, "second");
   if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
   if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), "day");
   return new Date(iso).toLocaleDateString(tags[locale], { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * Browsers ship thin Uzbek data for Intl.RelativeTimeFormat ("-7 s"), so
+ * Uzbek is written out by hand: "hozirgina", "5 daqiqa oldin", "kecha".
+ */
+function uzbekRelative(diff: number): string {
+  const abs = Math.abs(diff);
+  if (abs < 45) return "hozirgina";
+  const [n, unit] =
+    abs < 3600 ? [Math.max(1, Math.round(abs / 60)), "daqiqa"] : abs < 86400 ? [Math.round(abs / 3600), "soat"] : [Math.round(abs / 86400), "kun"];
+  if (unit === "kun" && n === 1) return diff < 0 ? "kecha" : "ertaga";
+  return diff < 0 ? `${n} ${unit} oldin` : `${n} ${unit}dan keyin`;
 }
 
 export function dateTime(iso: string, locale: Locale): string {
