@@ -1,0 +1,743 @@
+openapi: 3.1.0
+info:
+  title: Xosting Mobile Panel API
+  version: 1.0.0
+  description: |
+    The API behind m.xosting.net. Every request carries the xosting.net access
+    token (`Authorization: Bearer …`). `{account}` is a hosting account id from
+    `GET https://api.xosting.net/api/v1/hosting/accounts`; the panel checks that it
+    belongs to the caller. A suspended account answers reads and refuses changes
+    with `409 account_suspended`.
+
+    Errors share one shape:
+
+    ```json
+    {"error": {"code": "validation_error", "message": "Some fields are invalid.",
+               "details": {"name": "enter a domain such as example.uz"}}}
+    ```
+servers:
+  - url: https://m.xosting.net/api/panel
+    description: panel
+  - url: https://m.xosting.net/api/insights
+    description: insights (activity and usage history)
+security:
+  - bearer: []
+
+tags:
+  - { name: account }
+  - { name: files, description: Paths are relative to the hosting user's home; "/" is the home itself. }
+  - { name: sites }
+  - { name: databases }
+  - { name: ftp }
+  - { name: cron }
+  - { name: mail }
+  - { name: insights }
+
+paths:
+  /v1/accounts/{account}:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [account]
+      summary: The account and its plan usage
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  account: { $ref: "#/components/schemas/Account" }
+                  usage: { type: array, items: { $ref: "#/components/schemas/Usage" } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/usage:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [account]
+      summary: Plan limits and their use
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Usage" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [files]
+      summary: List a folder
+      parameters: [{ $ref: "#/components/parameters/path" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  path: { type: string }
+                  entries: { type: array, items: { $ref: "#/components/schemas/Entry" } }
+                  truncated: { type: boolean, description: the folder has more entries than the listing limit }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/stat:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [files]
+      summary: One entry
+      parameters: [{ $ref: "#/components/parameters/path" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Entry" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/content:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [files]
+      summary: Read a text file for editing
+      description: Refuses binary files (`binary_file`) and files above the edit limit (`too_large_to_edit`).
+      parameters: [{ $ref: "#/components/parameters/path" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  path: { type: string }
+                  content: { type: string }
+                  size: { type: integer }
+                  modified: { type: string, format: date-time }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [files]
+      summary: Save a text file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, content]
+              properties:
+                path: { type: string }
+                content: { type: string }
+                create: { type: boolean, description: a new file; refuse if one appeared meanwhile }
+      responses:
+        "200": { description: Saved }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/download:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [files]
+      summary: Download a file (streamed)
+      parameters: [{ $ref: "#/components/parameters/path" }]
+      responses:
+        "200": { description: The file, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/upload:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    put:
+      tags: [files]
+      summary: Upload a file (streamed request body)
+      parameters:
+        - { $ref: "#/components/parameters/path" }
+        - { name: overwrite, in: query, schema: { type: string, enum: ["1"] }, description: replace an existing file }
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses:
+        "201":
+          description: Stored
+          content: { application/json: { schema: { type: object, properties: { path: { type: string }, size: { type: integer } } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "507": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/mkdir:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [files]
+      summary: Create a folder
+      requestBody: { $ref: "#/components/requestBodies/Path" }
+      responses:
+        "201": { description: Created }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/rename:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [files]
+      summary: Rename or move; never replaces an existing item
+      requestBody: { $ref: "#/components/requestBodies/FromTo" }
+      responses:
+        "204": { description: Done }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/copy:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [files]
+      summary: Copy a file or a folder
+      requestBody: { $ref: "#/components/requestBodies/FromTo" }
+      responses:
+        "204": { description: Done }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/delete:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [files]
+      summary: Delete several items
+      description: |
+        Answers with a result per path when at least one was deleted. When none
+        could be, the first reason is the error (for example `403 protected`).
+      requestBody: { $ref: "#/components/requestBodies/Paths" }
+      responses:
+        "200":
+          description: Per-path results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items: { type: object, properties: { path: { type: string }, error: { type: string } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/chmod:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [files]
+      summary: Change permissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, mode]
+              properties: { path: { type: string }, mode: { type: string, pattern: "^0?[0-7]{3}$", example: "0644" } }
+      responses:
+        "204": { description: Done }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/zip:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [files]
+      summary: Pack items into a zip archive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paths, dest]
+              properties: { paths: { type: array, items: { type: string } }, dest: { type: string } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, properties: { path: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/files/extract:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [files]
+      summary: Extract a zip, tar or tar.gz archive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [archive, dest]
+              properties: { archive: { type: string }, dest: { type: string }, overwrite: { type: boolean } }
+      responses:
+        "200": { description: Extracted, content: { application/json: { schema: { type: object, properties: { dest: { type: string }, files: { type: integer } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/sites:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [sites]
+      summary: List sites
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Site" } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [sites]
+      summary: Add a site (with www. alias, PHP on LSAPI)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, example: shop.uz }, php_version: { type: string, example: "8.3" } }
+      responses:
+        "201": { description: Created }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/sites/{site}:
+    parameters: [{ $ref: "#/components/parameters/account" }, { $ref: "#/components/parameters/site" }]
+    get:
+      tags: [sites]
+      summary: Site settings
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SiteDetail" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [sites]
+      summary: Change settings; omitted fields keep their value
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                php_version: { type: string }
+                redirect_http: { type: boolean }
+                hsts: { type: boolean }
+                redirect_www: { type: string, enum: [off_www, to_www, from_www] }
+                gzip: { type: boolean }
+                cache: { type: boolean }
+      responses:
+        "200": { description: The updated site, content: { application/json: { schema: { $ref: "#/components/schemas/SiteDetail" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [sites]
+      summary: Delete the site
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/sites/{site}/ssl:
+    parameters: [{ $ref: "#/components/parameters/account" }, { $ref: "#/components/parameters/site" }]
+    post:
+      tags: [sites]
+      summary: Request a free Let's Encrypt certificate
+      responses:
+        "202": { description: Requested; issuing takes a few minutes }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/sites/{site}/suspend:
+    parameters: [{ $ref: "#/components/parameters/account" }, { $ref: "#/components/parameters/site" }]
+    post:
+      tags: [sites]
+      summary: Take the site offline
+      responses:
+        "204": { description: Done }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/sites/{site}/resume:
+    parameters: [{ $ref: "#/components/parameters/account" }, { $ref: "#/components/parameters/site" }]
+    post:
+      tags: [sites]
+      summary: Bring the site back
+      responses:
+        "204": { description: Done }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/databases:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [databases]
+      summary: List databases
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Database" } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [databases]
+      summary: Create a database and its user
+      description: Names are prefixed with the hosting user (`uxs1a2b3_shop`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, password]
+              properties:
+                name: { type: string, pattern: "^[a-z0-9_]+$" }
+                user: { type: string, description: defaults to the database name }
+                password: { $ref: "#/components/schemas/Password" }
+                server: { type: string, enum: [MySQL, PostgreSQL], default: MySQL }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, properties: { name: { type: string }, user: { type: string }, server: { type: string }, host: { type: string } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/databases/{db}:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: db, in: path, required: true, schema: { type: string } }]
+    delete:
+      tags: [databases]
+      summary: Delete a database
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/databases/{db}/password:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: db, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [databases]
+      summary: Change a database user's password
+      requestBody: { $ref: "#/components/requestBodies/PasswordForUser" }
+      responses:
+        "204": { description: Changed }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/ftp:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [ftp]
+      summary: List FTP accounts
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/FTPUser" } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ftp]
+      summary: Create an FTP account limited to a folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, password]
+              properties: { name: { type: string }, home: { type: string, example: /www/shop.uz }, password: { $ref: "#/components/schemas/Password" } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, properties: { name: { type: string }, home: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/ftp/{name}:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: name, in: path, required: true, schema: { type: string } }]
+    delete:
+      tags: [ftp]
+      summary: Delete an FTP account
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/ftp/{name}/password:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: name, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [ftp]
+      summary: Change an FTP password
+      requestBody: { $ref: "#/components/requestBodies/Password" }
+      responses:
+        "204": { description: Changed }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/cron:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [cron]
+      summary: List cron jobs
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/CronJob" } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [cron]
+      summary: Create a cron job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command, schedule]
+              properties:
+                command: { type: string, maxLength: 1000, description: one line }
+                schedule: { type: string, example: "*/5 * * * *", description: five crontab fields }
+                description: { type: string, maxLength: 200 }
+      responses:
+        "201": { description: The stored job, content: { application/json: { schema: { $ref: "#/components/schemas/CronJob" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/cron/{id}:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: id, in: path, required: true, schema: { type: string } }]
+    patch:
+      tags: [cron]
+      summary: Enable or disable a job
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean } } } } }
+      responses:
+        "200": { description: The job, content: { application/json: { schema: { $ref: "#/components/schemas/CronJob" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [cron]
+      summary: Delete a job
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/mail/domains:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [mail]
+      summary: Mail domains with their DKIM and DMARC records
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/MailDomain" } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [mail]
+      summary: Add a mail domain
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } }
+      responses:
+        "201": { description: Created }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/mail/domains/{domain}:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: domain, in: path, required: true, schema: { type: string } }]
+    delete:
+      tags: [mail]
+      summary: Delete a mail domain and its mailboxes
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/mail/boxes:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [mail]
+      summary: List mailboxes
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Mailbox" } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [mail]
+      summary: Create a mailbox
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address, password]
+              properties:
+                address: { type: string, format: email }
+                password: { $ref: "#/components/schemas/Password" }
+                quota_mb: { type: integer, minimum: 0, description: 0 is unlimited }
+      responses:
+        "201": { description: Created }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/mail/boxes/{address}:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: address, in: path, required: true, schema: { type: string } }]
+    delete:
+      tags: [mail]
+      summary: Delete a mailbox
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/mail/boxes/{address}/password:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: address, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [mail]
+      summary: Change a mailbox password
+      requestBody: { $ref: "#/components/requestBodies/Password" }
+      responses:
+        "204": { description: Changed }
+        default: { $ref: "#/components/responses/Error" }
+
+  # served by insights (second server)
+  /v1/accounts/{account}/activity:
+    servers: [{ url: https://m.xosting.net/api/insights }]
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [insights]
+      summary: Changes made through the panel, newest first
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+        - { name: before, in: query, schema: { type: integer }, description: "`next_before` of the previous page" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+                  next_before: { type: [integer, "null"] }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/accounts/{account}/usage/history:
+    servers: [{ url: https://m.xosting.net/api/insights }]
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [insights]
+      summary: Usage samples (hourly, oldest first)
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { type: object, properties: { at: { type: string, format: date-time }, disk_used_mb: { type: number }, disk_total_mb: { type: number }, traffic_used_mb: { type: number } } }
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    account: { name: account, in: path, required: true, schema: { type: string, format: uuid } }
+    site: { name: site, in: path, required: true, schema: { type: string }, example: shop.uz }
+    path: { name: path, in: query, required: true, schema: { type: string }, example: /www/shop.uz }
+
+  requestBodies:
+    Path:
+      required: true
+      content: { application/json: { schema: { type: object, required: [path], properties: { path: { type: string } } } } }
+    Paths:
+      required: true
+      content: { application/json: { schema: { type: object, required: [paths], properties: { paths: { type: array, items: { type: string } } } } } }
+    FromTo:
+      required: true
+      content: { application/json: { schema: { type: object, required: [from, to], properties: { from: { type: string }, to: { type: string } } } } }
+    Password:
+      required: true
+      content: { application/json: { schema: { type: object, required: [password], properties: { password: { $ref: "#/components/schemas/Password" } } } } }
+    PasswordForUser:
+      required: true
+      content: { application/json: { schema: { type: object, required: [password], properties: { user: { type: string }, password: { $ref: "#/components/schemas/Password" } } } } }
+
+  responses:
+    Error:
+      description: An error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code:
+                    type: string
+                    description: |
+                      Stable, for clients: `unauthorized`, `account_not_found`, `account_suspended`,
+                      `validation_error`, `not_found`, `exists`, `protected`, `outside_home`,
+                      `invalid_path`, `binary_file`, `too_large`, `too_large_to_edit`,
+                      `quota_exceeded`, `unsupported_archive`, `rate_limited`,
+                      `panel_error` (ISPmanager's own message), `panel_unavailable`, `internal`
+                  message: { type: string }
+                  details: { type: object, additionalProperties: { type: string }, description: field errors }
+
+  schemas:
+    Password:
+      type: string
+      minLength: 10
+      maxLength: 64
+      description: upper and lower case letters and digits; Latin letters, digits and symbols, no spaces
+    Account:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        plan_code: { type: string }
+        domain: { type: string }
+        panel_username: { type: string }
+        status: { type: string, enum: [active, suspended] }
+    Usage:
+      type: object
+      properties:
+        key: { type: string, example: limit_quota }
+        label: { type: string }
+        unit: { type: string }
+        used: { type: number }
+        total: { type: number, description: 0 is unlimited }
+    Entry:
+      type: object
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [file, dir, link, other] }
+        size: { type: integer }
+        mode: { type: string, example: "0644" }
+        modified: { type: string, format: date-time }
+        target: { type: string, description: symlink text }
+    Site:
+      type: object
+      properties:
+        name: { type: string }
+        docroot: { type: string }
+        active: { type: boolean }
+        php_version: { type: string }
+        php_mode: { type: string }
+        handler: { type: string }
+        ssl: { type: boolean }
+    SiteDetail:
+      type: object
+      properties:
+        name: { type: string }
+        aliases: { type: string }
+        home: { type: string }
+        active: { type: boolean }
+        php_mode: { type: string }
+        php_version: { type: string }
+        php_versions: { type: array, items: { type: object, properties: { key: { type: string }, label: { type: string } } } }
+        ssl_cert: { type: string }
+        ssl: { type: boolean }
+        redirect_http: { type: boolean }
+        hsts: { type: boolean }
+        redirect_www: { type: string }
+        gzip: { type: boolean }
+        cache: { type: boolean }
+    Database:
+      type: object
+      properties:
+        name: { type: string }
+        server: { type: string }
+        size_mb: { type: number }
+        users: { type: integer }
+        version: { type: string }
+        host: { type: string }
+    FTPUser:
+      type: object
+      properties: { name: { type: string }, home: { type: string }, active: { type: boolean } }
+    CronJob:
+      type: object
+      properties:
+        id: { type: string }
+        command: { type: string }
+        schedule: { type: string }
+        active: { type: boolean }
+        description: { type: string }
+    MailDomain:
+      type: object
+      properties: { name: { type: string }, active: { type: boolean }, dkim: { type: string }, dmarc: { type: string } }
+    Mailbox:
+      type: object
+      properties: { address: { type: string }, quota_mb: { type: number }, used_mb: { type: number }, active: { type: boolean }, aliases: { type: string } }
+    Activity:
+      type: object
+      properties:
+        id: { type: integer }
+        action: { type: string, example: site.create }
+        target: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string }
+        created_at: { type: string, format: date-time }
