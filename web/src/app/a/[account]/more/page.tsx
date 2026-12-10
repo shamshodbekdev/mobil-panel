@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Activity, Clock, Database, ExternalLink, LogOut, Mail, Smartphone, UploadCloud, Webhook } from "lucide-react";
+import { Activity, Clock, Database, ExternalLink, LogOut, Mail, Smartphone, Table2, UploadCloud, Webhook } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/components/shell/AccountContext";
@@ -35,6 +35,7 @@ export default function More() {
 
   const sections: { href: string; label: string; icon: React.ComponentType<{ className?: string }>; tint: Tint }[] = [
     { href: `${base}/databases`, label: m.nav.databases, icon: Database, tint: "emerald" },
+    { href: `${base}/databases?pma=1`, label: m.db.phpmyadmin, icon: Table2, tint: "amber" },
     { href: `${base}/mail`, label: m.nav.mail, icon: Mail, tint: "rose" },
     { href: `${base}/ftp`, label: m.nav.ftp, icon: UploadCloud, tint: "cyan" },
     { href: `${base}/cron`, label: m.nav.cron, icon: Clock, tint: "amber" },

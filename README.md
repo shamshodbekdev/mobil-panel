@@ -20,10 +20,11 @@ they use on the rest of xosting.net.
 | **Home** | disk usage with 30-day history, plan limits, quick actions, recent activity |
 | **Files** | browse, search, upload with progress, edit text files, permissions, copy and move, zip and extract, download |
 | **Sites** | add and remove sites, PHP version, free Let's Encrypt certificate, HTTPS redirect, HSTS, www redirect, gzip, static caching, suspend |
-| **Databases** | MySQL databases with generated strong passwords, password change |
+| **Databases** | MySQL databases with generated strong passwords, password change, phpMyAdmin in one tap (no password typed or sent to the phone) |
 | **FTP** | FTP accounts limited to a folder |
 | **Cron** | presets or crontab syntax, enable/disable |
 | **Mail** | mail domains, mailboxes with quotas, DKIM and DMARC records to copy |
+| **Webhook** | connect a Telegram bot to a script on one of the sites; the bot token goes from the phone to Telegram only |
 | **Activity** | every change made through the panel, who made it and whether it succeeded |
 
 Installable as an app (PWA), Uzbek, Russian and English, light and dark themes

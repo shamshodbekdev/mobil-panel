@@ -11,6 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/shamshodbekdev/mobil-panel/internal/audit"
+	"github.com/shamshodbekdev/mobil-panel/internal/dbadmin"
 	"github.com/shamshodbekdev/mobil-panel/internal/fsclient"
 	"github.com/shamshodbekdev/mobil-panel/internal/hosting"
 	"github.com/shamshodbekdev/mobil-panel/internal/ispmgr"
@@ -48,6 +49,7 @@ func run() error {
 		stream      = cfg.String("AUDIT_STREAM", "panel.audit")
 		maxUpload   = cfg.Int("MAX_UPLOAD_MB", 512, 1, 10240)
 		proxies     = cfg.List("TRUSTED_PROXIES", []string{"127.0.0.1/32", "172.16.0.0/12"})
+		pmaURL      = cfg.String("PHPMYADMIN_URL", "") // https://m.example.com/dbadmin/; empty turns it off
 	)
 	if err := cfg.Err(); err != nil {
 		return err
@@ -79,11 +81,22 @@ func run() error {
 		pub = audit.NewStream(rdb, stream, 200_000, log)
 	}
 
+	isp := ispmgr.New(ispmgr.Options{
+		BaseURL: ispURL, Username: ispUser, Password: ispPass, VerifyTLS: ispTLS,
+		MaxConcurrent: ispParallel, Timeout: 60 * time.Second, Logger: log,
+	})
+	var pma panel.DBAdmin
+	if pmaURL != "" {
+		o, err := dbadmin.New(dbadmin.Options{ISPURL: ispURL, VerifyISP: ispTLS, PMAURL: pmaURL, Admin: isp})
+		if err != nil {
+			return err
+		}
+		pma = o
+	}
+
 	srv := panel.New(panel.Deps{
-		ISP: ispmgr.New(ispmgr.Options{
-			BaseURL: ispURL, Username: ispUser, Password: ispPass, VerifyTLS: ispTLS,
-			MaxConcurrent: ispParallel, Timeout: 60 * time.Second, Logger: log,
-		}),
+		ISP:            isp,
+		DBAdmin:        pma,
 		Accounts:       hosting.New(hostingURL, 10*time.Second, 30*time.Second),
 		Files:          fsclient.New(socket, []byte(fsKey)),
 		Audit:          pub,

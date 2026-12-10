@@ -4,6 +4,8 @@
 #
 #   /       -> web     (Next.js PWA, 127.0.0.1:3005)
 #   /api/   -> gateway (JWT check, rate limits, routing; 127.0.0.1:8096)
+#   /dbadmin/ -> phpMyAdmin (ISPmanager's installation), reached signed in through
+#             a one-time link from the Databases screen
 upstream xosting_mobile_web     { server 127.0.0.1:3005; keepalive 16; }
 upstream xosting_mobile_gateway { server 127.0.0.1:8096; keepalive 32; }
 
@@ -45,6 +47,29 @@ server {
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Cache-Control "no-store" always;
+    }
+
+    # phpMyAdmin over HTTPS. The panel signs in on the server and hands the browser
+    # phpMyAdmin's cookies only (see internal/dbadmin): no password reaches the phone.
+    location ^~ /dbadmin/ {
+        limit_req zone=xosting_web burst=200 nodelay;
+        client_max_body_size 64m;
+        alias /usr/share/phpMyAdmin/;
+        index index.php;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "no-referrer" always;
+
+        location ~ ^/dbadmin/(setup|libraries|templates|vendor|sql|doc|tmp)/ { return 404; }
+        location ~ ^/dbadmin/(.+\.php)$ {
+            alias /usr/share/phpMyAdmin/$1;
+            fastcgi_pass unix:/var/run/php-fpm.apache.sock;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME /usr/share/phpMyAdmin/$1;
+            fastcgi_param HTTPS on;
+            fastcgi_read_timeout 300s;
+        }
     }
 
     # hashed build output never changes

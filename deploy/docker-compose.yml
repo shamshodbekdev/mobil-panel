@@ -53,6 +53,8 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/6
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-512}
       TRUSTED_PROXIES: 172.16.0.0/12
+      # phpMyAdmin as served by the vhost (deploy/nginx); empty turns the feature off
+      PHPMYADMIN_URL: ${PHPMYADMIN_URL-https://m.xosting.net/dbadmin/}
     volumes:
       - /run/xosting-fsagent:/run/xosting-fsagent:ro
 

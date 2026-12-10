@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/shamshodbekdev/mobil-panel/internal/audit"
+	"github.com/shamshodbekdev/mobil-panel/internal/dbadmin"
 	"github.com/shamshodbekdev/mobil-panel/internal/fsclient"
 	"github.com/shamshodbekdev/mobil-panel/internal/hosting"
 	"github.com/shamshodbekdev/mobil-panel/internal/ispmgr"
@@ -437,5 +439,91 @@ func TestValidators(t *testing.T) {
 		if _, ok := strongPassword(bad); ok {
 			t.Errorf("%q accepted", bad)
 		}
+	}
+}
+
+type fakeDBAdmin struct {
+	user, pair, db string
+	err            error
+}
+
+func (f *fakeDBAdmin) Open(_ context.Context, user, pair, db string) (*dbadmin.Session, error) {
+	f.user, f.pair, f.db = user, pair, db
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &dbadmin.Session{
+		Cookies: []*http.Cookie{{Name: "pmaAuth-1_https", Value: "a", Path: "/dbadmin/", Secure: true, HttpOnly: true}},
+		URL:     "https://m.example/dbadmin/index.php?route=/database/structure&db=" + db,
+	}, nil
+}
+
+func TestPhpMyAdminOneTimeLink(t *testing.T) {
+	h := newHarness(t)
+	pma := &fakeDBAdmin{}
+	s := New(Deps{
+		ISP: h.isp, Accounts: fakeAccounts{}, Files: h.files, Audit: h.audit, DBAdmin: pma,
+		Verifier: auth.NewVerifier(secret, "xosting-auth", "xosting-api"),
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	h.h = s.Handler()
+	h.isp.rows["db"] = []ispmgr.Row{{"name": "uxs1a2b3c_shop", "pair": "uxs1a2b3c_shop->MySQL"}}
+
+	if rec := h.do("POST", base+"/databases/uxs1a2b3c_other/phpmyadmin", nil); rec.Code != 404 {
+		t.Fatalf("unknown database: %d", rec.Code)
+	}
+	if rec := h.do("POST", "/v1/accounts/"+suspended+"/databases/uxs1a2b3c_shop/phpmyadmin", nil); rec.Code != 409 {
+		t.Fatalf("suspended account: %d", rec.Code)
+	}
+	rec := h.do("POST", base+"/databases/uxs1a2b3c_shop/phpmyadmin", nil)
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var out struct{ URL string }
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if !strings.HasPrefix(out.URL, "/api/panel/v1/dbadmin/") || len(out.URL) < 60 {
+		t.Fatalf("link %q", out.URL)
+	}
+	path := strings.TrimPrefix(out.URL, "/api/panel")
+
+	h.token = "" // the browser opens it as a plain navigation
+	open := h.do("GET", path, nil)
+	if open.Code != http.StatusSeeOther || !strings.Contains(open.Header().Get("Location"), "db=uxs1a2b3c_shop") {
+		t.Fatalf("open: %d %v", open.Code, open.Header())
+	}
+	if pma.user != "uxs1a2b3c" || pma.pair != "uxs1a2b3c_shop->MySQL" {
+		t.Fatalf("opened as %q %q", pma.user, pma.pair)
+	}
+	if c := open.Header().Get("Set-Cookie"); !strings.Contains(c, "pmaAuth-1_https=a") || !strings.Contains(c, "Path=/dbadmin/") || !strings.Contains(c, "Secure") {
+		t.Fatalf("cookie %q", c)
+	}
+
+	again := h.do("GET", path, nil) // single use
+	if again.Code != http.StatusSeeOther || again.Header().Get("Location") != "/?dbadmin=expired" || again.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("reused: %d %v", again.Code, again.Header())
+	}
+	if h.do("GET", "/v1/dbadmin/made-up", nil).Header().Get("Set-Cookie") != "" {
+		t.Fatal("a made-up ticket signed in")
+	}
+
+	h.token = token(t, me)
+	pma.err = errors.New("phpMyAdmin said no")
+	rec = h.do("POST", base+"/databases/uxs1a2b3c_shop/phpmyadmin", nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	h.token = ""
+	failed := h.do("GET", strings.TrimPrefix(out.URL, "/api/panel"), nil)
+	if loc := failed.Header().Get("Location"); loc != "/a/"+active+"/databases?dbadmin=failed" {
+		t.Fatalf("failure goes to %q", loc)
+	}
+}
+
+func TestTicketsExpire(t *testing.T) {
+	ts := newTickets()
+	now := time.Now()
+	ts.now = func() time.Time { return now }
+	id := ts.issue(ticket{user: "u"})
+	now = now.Add(ticketTTL + time.Second)
+	if _, ok := ts.take(id); ok {
+		t.Fatal("an expired ticket was accepted")
 	}
 }

@@ -203,6 +203,9 @@ const en = {
     size: "Size",
     users: "Users",
     saveCredentials: "Save these details now: the password is not shown again.",
+    phpmyadmin: "phpMyAdmin",
+    phpmyadminHint: "Sign in without a password",
+    phpmyadminFailed: "Could not sign in to phpMyAdmin. Change the database password and try again.",
   },
   ftp: {
     title: "FTP accounts",

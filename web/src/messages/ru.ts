@@ -206,6 +206,9 @@ const ru: Messages = {
     size: "Размер",
     users: "Пользователи",
     saveCredentials: "Сохраните эти данные сейчас: пароль больше не будет показан.",
+    phpmyadmin: "phpMyAdmin",
+    phpmyadminHint: "Вход без пароля",
+    phpmyadminFailed: "Не удалось войти в phpMyAdmin. Смените пароль базы и попробуйте снова.",
   },
   ftp: {
     title: "FTP-аккаунты",

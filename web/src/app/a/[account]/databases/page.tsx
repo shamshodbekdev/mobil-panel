@@ -1,11 +1,11 @@
 "use client";
 
-import { Database as DbIcon, KeyRound, Plus, Trash2 } from "lucide-react";
+import { Database as DbIcon, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useAccount } from "@/components/shell/AccountContext";
 import { PageHeader, ReadOnlyBanner } from "@/components/shell/PageHeader";
-import { Badge, Button, Card, ConfirmSheet, EmptyState, ErrorState, Field, IconButton, IconTile, Input, KeyValue, ListSkeleton, PasswordInput, Sheet } from "@/components/ui";
+import { Badge, Button, Card, ConfirmSheet, EmptyState, ErrorState, Field, IconButton, IconTile, Input, KeyValue, ListSkeleton, PasswordInput, Sheet, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { megabytes, passwordProblem } from "@/lib/format";
 import { errorText, fieldErrors, useAction, useResource } from "@/lib/hooks";
@@ -27,9 +27,32 @@ function Databases() {
   const [password, setPassword] = useState<Database | null>(null);
   const [remove, setRemove] = useState<Database | null>(null);
 
+  const toast = useToast();
+  const [opening, setOpening] = useState<string | null>(null);
+
   useEffect(() => {
     if (params.get("new") === "1") router.replace("?");
-  }, [params, router]);
+    if (params.get("dbadmin") === "failed") {
+      toast(m.db.phpmyadminFailed, "bad");
+      router.replace("?");
+    }
+  }, [params, router, toast, m]);
+
+  // phpMyAdmin opens in a new tab through a one-time link: the panel signs in on
+  // the server, so the database password never reaches the phone. The tab is
+  // opened before the request so that browsers do not treat it as a pop-up.
+  async function openAdmin(d: Database) {
+    setOpening(d.name);
+    const tab = window.open("", "_blank");
+    const r = await run(() => api<{ url: string }>(`${panel}/databases/${encodeURIComponent(d.name)}/phpmyadmin`, { method: "POST" }));
+    setOpening(null);
+    if (!r.ok) {
+      tab?.close();
+      return;
+    }
+    if (tab && !tab.closed) tab.location.href = r.value.url;
+    else window.location.assign(r.value.url);
+  }
 
   return (
     <div>
@@ -63,8 +86,20 @@ function Databases() {
                     </div>
                   </div>
                 </div>
+                {!readOnly && d.server === "MySQL" && (
+                  <Button
+                    size="sm"
+                    className="mt-3 w-full"
+                    icon={<ExternalLink className="size-4" />}
+                    loading={opening === d.name}
+                    onClick={() => openAdmin(d)}
+                    aria-label={`${m.db.phpmyadmin}: ${m.db.phpmyadminHint}`}
+                  >
+                    {m.db.phpmyadmin}
+                  </Button>
+                )}
                 {!readOnly && (
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="mt-2 grid grid-cols-2 gap-2">
                     <Button size="sm" variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setPassword(d)}>
                       {m.db.changePassword}
                     </Button>

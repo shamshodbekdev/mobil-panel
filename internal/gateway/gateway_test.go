@@ -145,3 +145,34 @@ func TestLimiterRefills(t *testing.T) {
 		t.Fatal("not refilled")
 	}
 }
+
+func TestPublicPrefixNeedsNoTokenForGETOnly(t *testing.T) {
+	got := &seen{}
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.path = r.URL.Path
+		io.WriteString(w, "ok")
+	}))
+	t.Cleanup(up.Close)
+	u, _ := url.Parse(up.URL)
+	h := New(Options{
+		Routes:       []Route{{Prefix: "/api/panel/", Upstream: u, Public: []string{"/api/panel/v1/dbadmin/"}}},
+		Verifier:     auth.NewVerifier(secret, "xosting-auth", "xosting-api"),
+		Limiter:      NewLimiter(600, 100),
+		HeavyLimiter: NewLimiter(1, 1),
+		IPLimiter:    NewLimiter(6000, 1000),
+		Log:          slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}).Handler()
+
+	if rec := req(h, "GET", "/api/panel/v1/dbadmin/abc", "", nil); rec.Code != 200 || got.path != "/v1/dbadmin/abc" {
+		t.Fatalf("public GET: %d %q", rec.Code, got.path)
+	}
+	for _, c := range []struct{ method, path string }{
+		{"POST", "/api/panel/v1/dbadmin/abc"},
+		{"GET", "/api/panel/v1/accounts"},
+		{"GET", "/api/panel/v1/dbadminx"},
+	} {
+		if rec := req(h, c.method, c.path, "", nil); rec.Code != 401 {
+			t.Errorf("%s %s without a token: %d", c.method, c.path, rec.Code)
+		}
+	}
+}

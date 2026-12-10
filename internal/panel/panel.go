@@ -63,6 +63,8 @@ type Deps struct {
 	MaxUpload int64
 	// TrustedProxies are the networks whose X-Forwarded-For is believed (the gateway).
 	TrustedProxies []*net.IPNet
+	// DBAdmin opens phpMyAdmin signed in; nil turns the feature off.
+	DBAdmin DBAdmin
 }
 
 // maxJSONBody fits the largest editable file with JSON escaping.
@@ -71,7 +73,8 @@ const maxJSONBody = 8 << 20
 // Server is the panel API.
 type Server struct {
 	Deps
-	mux *http.ServeMux
+	mux     *http.ServeMux
+	tickets *tickets
 }
 
 // New wires the routes.
@@ -79,9 +82,11 @@ func New(d Deps) *Server {
 	if d.Audit == nil {
 		d.Audit = audit.Nop{}
 	}
-	s := &Server{Deps: d, mux: http.NewServeMux()}
+	s := &Server{Deps: d, mux: http.NewServeMux(), tickets: newTickets()}
 
 	s.mux.HandleFunc("GET /healthz", httpx.Health)
+	// a one-time link opened by the browser itself: the ticket is the credential
+	s.mux.HandleFunc("GET /v1/dbadmin/{ticket}", s.dbAdminOpen)
 	s.handle("GET /v1/accounts", s.listAccounts, false)
 
 	acc := func(pattern string, h httpx.Handler) { s.handle(pattern, h, true) }
@@ -114,6 +119,7 @@ func New(d Deps) *Server {
 	acc("POST /v1/accounts/{account}/databases", s.dbCreate)
 	acc("DELETE /v1/accounts/{account}/databases/{db}", s.dbDelete)
 	acc("POST /v1/accounts/{account}/databases/{db}/password", s.dbPassword)
+	acc("POST /v1/accounts/{account}/databases/{db}/phpmyadmin", s.dbAdminLink)
 
 	acc("GET /v1/accounts/{account}/ftp", s.ftpList)
 	acc("POST /v1/accounts/{account}/ftp", s.ftpCreate)

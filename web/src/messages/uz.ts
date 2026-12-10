@@ -207,6 +207,9 @@ const uz: Messages = {
     size: "Hajmi",
     users: "Foydalanuvchilar",
     saveCredentials: "Bu ma'lumotlarni hozir saqlab qo'ying: parol qayta ko'rsatilmaydi.",
+    phpmyadmin: "phpMyAdmin",
+    phpmyadminHint: "Parolsiz kirish",
+    phpmyadminFailed: "phpMyAdmin'ga kirib bo'lmadi. Baza parolini o'zgartirib, qayta urinib ko'ring.",
   },
   ftp: {
     title: "FTP hisoblar",

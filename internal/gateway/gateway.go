@@ -27,6 +27,10 @@ type Route struct {
 	Upstream *url.URL
 	// Heavy routes (uploads, archives) draw from a smaller bucket.
 	Heavy []string
+	// Public are path prefixes reached by plain browser navigation (GET, no token),
+	// such as one-time links whose ticket is the credential. Only the per-address
+	// limit applies.
+	Public []string
 }
 
 // Options configure the gateway.
@@ -122,6 +126,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if ok, wait := g.opt.IPLimiter.Allow(ip); !ok {
 		limited(w, wait)
 		return
+	}
+
+	for _, prefix := range p.route.Public {
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, prefix) {
+			r.Header.Set("X-Real-IP", ip)
+			p.rp.ServeHTTP(w, r)
+			return
+		}
 	}
 
 	raw := auth.BearerToken(r)

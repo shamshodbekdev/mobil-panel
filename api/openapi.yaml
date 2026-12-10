@@ -398,6 +398,27 @@ paths:
         "204": { description: Changed }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/accounts/{account}/databases/{db}/phpmyadmin:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: db, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [databases]
+      summary: A one-time link that opens phpMyAdmin signed in
+      description: >
+        The link works once, for a minute, and carries no password: opening it makes the
+        panel sign in to phpMyAdmin on the server and redirect with phpMyAdmin's cookies.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { url: { type: string, example: /api/panel/v1/dbadmin/3q2-7w… }, expires_in: { type: integer, example: 60 } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/dbadmin/{ticket}:
+    parameters: [{ name: ticket, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [databases]
+      summary: Redeem a phpMyAdmin link (plain browser navigation, no token)
+      security: []
+      responses:
+        "303": { description: "To phpMyAdmin with its session cookies; to the Databases screen with ?dbadmin=failed, or to /?dbadmin=expired for a used or unknown link" }
+
   /v1/accounts/{account}/ftp:
     parameters: [{ $ref: "#/components/parameters/account" }]
     get:
