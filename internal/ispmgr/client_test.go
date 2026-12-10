@@ -32,7 +32,7 @@ func TestCallSendsCredentialsInTheBodyAndActsAsTheUser(t *testing.T) {
 		}
 		io.WriteString(w, `{"doc":{"elem":[
 			{"name":{"$":"site.uz"},"active":{"$":"on"},"id":"7"},
-			{"name":"blog.uz","active":{"$":"off"},"size":12}
+			{"name":"blog.uz","active":{"$":"off"},"size":12,"database":{"$orig":"db_not_assigned","$":"Not used"}}
 		]}}`)
 	})
 
@@ -41,7 +41,8 @@ func TestCallSendsCredentialsInTheBodyAndActsAsTheUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rows) != 2 || rows[0]["name"] != "site.uz" || !rows[0].On("active") || rows[0].Int("id") != 7 ||
-		rows[1]["name"] != "blog.uz" || rows[1].On("active") || rows[1].Int("size") != 12 {
+		rows[1]["name"] != "blog.uz" || rows[1].On("active") || rows[1].Int("size") != 12 ||
+		rows[1]["database"] != "Not used" || rows[1]["database"+OrigSuffix] != "db_not_assigned" {
 		t.Fatalf("rows = %+v", rows)
 	}
 }
@@ -175,5 +176,26 @@ func TestOptions(t *testing.T) {
 	}
 	if o := d.Options("other"); len(o) != 1 || o[0].Key != "x" {
 		t.Fatalf("single option = %+v", o)
+	}
+}
+
+func TestValuesKeepsOnlyScalarFields(t *testing.T) {
+	c := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"doc":{"$func":"webdomain.edit","name":{"$":"site.uz"},"hsts":{"$":"on"},
+			"dirindex":{},"aliases":"www.site.uz","messages":{"msg":{"x":"y"}},
+			"slist":[{"$name":"php","val":[]}],"tips":{"tip":"t"}}}`)
+	})
+	d, err := c.Call(context.Background(), "webdomain.edit", "uxs1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := d.Values()
+	if v.Get("name") != "site.uz" || v.Get("hsts") != "on" || v.Get("aliases") != "www.site.uz" || !v.Has("dirindex") {
+		t.Fatalf("values = %v", v)
+	}
+	for _, k := range []string{"$func", "messages", "slist", "tips"} {
+		if v.Has(k) {
+			t.Errorf("%s leaked into the form", k)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package ispmgr
 
 import (
 	"encoding/json"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -27,10 +28,28 @@ func (d Doc) Rows() []Row {
 		row := make(Row, len(m))
 		for k, v := range m {
 			row[k] = flatten(v)
+			if o := orig(v); o != "" {
+				row[k+OrigSuffix] = o
+			}
 		}
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// OrigSuffix marks the untranslated key ISPmanager sends next to a localised
+// label: row["name"] is "Disk", row["name#orig"] is "limit_quota".
+const OrigSuffix = "#orig"
+
+func orig(raw json.RawMessage) string {
+	if len(raw) == 0 || raw[0] != '{' {
+		return ""
+	}
+	var o struct {
+		Orig string `json:"$orig"`
+	}
+	_ = json.Unmarshal(raw, &o)
+	return o.Orig
 }
 
 // Options returns the choices of a select list ("slist") as key -> label.
@@ -132,3 +151,39 @@ func (r Row) Float(key string) float64 {
 
 // On reports whether a flag field is "on".
 func (r Row) On(key string) bool { return r[key] == "on" }
+
+// structural keys of a form document that are not form fields
+var notFields = map[string]bool{
+	"messages": true, "tips": true, "slist": true, "elem": true, "error": true, "metadata": true,
+	"doc": true, "ok": true, "saved_filters": true, "tparams": true, "page": true, "elid": true, "plid": true,
+}
+
+// Values returns the scalar fields of a form document, ready to be submitted
+// back with some of them changed. Lists, metadata and "$" attributes are left out.
+func (d Doc) Values() url.Values {
+	out := url.Values{}
+	for k, raw := range d {
+		if strings.HasPrefix(k, "$") || notFields[k] {
+			continue
+		}
+		raw = json.RawMessage(strings.TrimSpace(string(raw)))
+		if len(raw) == 0 {
+			continue
+		}
+		switch raw[0] {
+		case '"':
+			out.Set(k, flatten(raw))
+		case '{':
+			var o map[string]json.RawMessage
+			if json.Unmarshal(raw, &o) != nil {
+				continue
+			}
+			if v, ok := o["$"]; ok {
+				out.Set(k, flatten(v))
+			} else if len(o) == 0 {
+				out.Set(k, "")
+			}
+		}
+	}
+	return out
+}

@@ -113,6 +113,7 @@ func (c *Client) form(fn, user string, params url.Values, out string) (url.Value
 	}
 	form.Set("authinfo", c.authinfo)
 	form.Set("func", fn)
+	form.Set("lang", "en") // messages are mapped to stable codes; English is the stable source
 	if out != "" {
 		form.Set("out", out)
 	}
