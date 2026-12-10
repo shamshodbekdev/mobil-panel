@@ -106,6 +106,10 @@ func onOff(b bool) string {
 	return "off"
 }
 
+// DefaultPHPVersion is the PHP of a new site when none is chosen. The customer
+// can change it on the site's page.
+const DefaultPHPVersion = "7.4"
+
 func (s *Server) siteCreate(w http.ResponseWriter, r *http.Request) error {
 	a, err := writable(r)
 	if err != nil {
@@ -143,6 +147,9 @@ func (s *Server) siteCreate(w http.ResponseWriter, r *http.Request) error {
 			return httpx.Validation(map[string]string{"php_version": "this PHP version is not available"})
 		}
 		v.Set("php_lsapi_version", in.PHPVersion)
+	} else if slices.ContainsFunc(form.Options("php_lsapi_version"), func(o ispmgr.Option) bool { return o.Key == DefaultPHPVersion }) {
+		// ISPmanager would pick the newest; most customer code still targets 7.4
+		v.Set("php_lsapi_version", DefaultPHPVersion)
 	}
 	err = s.record(r, "site.create", name, ispError(s.ISP.Do(r.Context(), "webdomain.edit", a.PanelUser, v)))
 	if err != nil {

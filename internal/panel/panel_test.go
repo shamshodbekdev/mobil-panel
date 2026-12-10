@@ -527,3 +527,29 @@ func TestTicketsExpire(t *testing.T) {
 		t.Fatal("an expired ticket was accepted")
 	}
 }
+
+func TestNewSiteDefaultsToPHP74(t *testing.T) {
+	h := newHarness(t)
+	h.isp.docs["webdomain.edit"] = `{"php_lsapi_version":{"$":"8.4"},
+		"slist":[{"$name":"php_lsapi_version","val":[{"$key":"7.4","$":"7.4"},{"$key":"8.4","$":"8.4"}]}]}`
+	created := func() string {
+		for i := len(h.isp.calls) - 1; i >= 0; i-- {
+			if c := h.isp.calls[i]; c.fn == "webdomain.edit" && c.params.Get("name") != "" {
+				return c.params.Get("php_lsapi_version")
+			}
+		}
+		return ""
+	}
+	if rec := h.do("POST", base+"/sites", map[string]string{"name": "new.uz"}); rec.Code != 201 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if v := created(); v != "7.4" {
+		t.Fatalf("default PHP %q", v)
+	}
+	if rec := h.do("POST", base+"/sites", map[string]string{"name": "other.uz", "php_version": "8.4"}); rec.Code != 201 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if v := created(); v != "8.4" {
+		t.Fatalf("chosen PHP %q", v)
+	}
+}
