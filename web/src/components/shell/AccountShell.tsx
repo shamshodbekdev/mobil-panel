@@ -61,7 +61,7 @@ export function AccountShell({ id, children }: { id: string; children: React.Rea
       <main className="pb-[calc(env(safe-area-inset-bottom)+88px)]">{body}</main>
       <nav
         aria-label="Main"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t border-line bg-surface/85 backdrop-blur-xl"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t border-line bg-surface/95 backdrop-blur-2xl backdrop-saturate-150"
       >
         <ul className="grid grid-cols-4">
           {tabs.map((t) => {
