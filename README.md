@@ -24,6 +24,7 @@ they use on the rest of xosting.net.
 | **FTP** | FTP accounts limited to a folder |
 | **Cron** | presets or crontab syntax, enable/disable |
 | **Mail** | mail domains, mailboxes with quotas, DKIM and DMARC records to copy |
+| **SSL** | every site's HTTPS state, free Let's Encrypt certificates (DNS checked first, never re-ordered while one is pending), own certificates validated before upload, switching and deleting certificates |
 | **Webhook** | connect a Telegram bot to a script on one of the sites; the bot token goes from the phone to Telegram only |
 | **Activity** | every change made through the panel, who made it and whether it succeeded |
 

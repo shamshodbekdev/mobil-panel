@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/shamshodbekdev/mobil-panel/internal/audit"
 	"github.com/shamshodbekdev/mobil-panel/internal/fsclient"
@@ -65,6 +66,10 @@ type Deps struct {
 	TrustedProxies []*net.IPNet
 	// DBAdmin opens phpMyAdmin signed in; nil turns the feature off.
 	DBAdmin DBAdmin
+	// DNS checks names before a certificate is ordered (nil = the system resolver).
+	DNS Resolver
+	// SSLPoll is how often an order is checked to turn on the HTTPS redirect (0 = 30 s).
+	SSLPoll time.Duration
 }
 
 // maxJSONBody fits the largest editable file with JSON escaping.
@@ -120,6 +125,12 @@ func New(d Deps) *Server {
 	acc("DELETE /v1/accounts/{account}/databases/{db}", s.dbDelete)
 	acc("POST /v1/accounts/{account}/databases/{db}/password", s.dbPassword)
 	acc("POST /v1/accounts/{account}/databases/{db}/phpmyadmin", s.dbAdminLink)
+
+	acc("GET /v1/accounts/{account}/ssl", s.sslOverview)
+	acc("POST /v1/accounts/{account}/ssl/letsencrypt", s.sslLetsEncrypt)
+	acc("POST /v1/accounts/{account}/ssl/certificates", s.sslUpload)
+	acc("POST /v1/accounts/{account}/ssl/certificates/{cert}/assign", s.sslAssign)
+	acc("DELETE /v1/accounts/{account}/ssl/certificates/{cert}", s.sslDelete)
 
 	acc("GET /v1/accounts/{account}/ftp", s.ftpList)
 	acc("POST /v1/accounts/{account}/ftp", s.ftpCreate)

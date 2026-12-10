@@ -419,6 +419,51 @@ paths:
       responses:
         "303": { description: "To phpMyAdmin with its session cookies; to the Databases screen with ?dbadmin=failed, or to /?dbadmin=expired for a used or unknown link" }
 
+  /v1/accounts/{account}/ssl:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    get:
+      tags: [ssl]
+      summary: Certificates and each site's HTTPS state (keys are never returned)
+      responses:
+        "200": { description: "{ certificates: [{ name, kind, state, names, valid_until, sites }], sites: [{ name, names, secure, certificate, state, redirect_http, hsts }] }" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/accounts/{account}/ssl/letsencrypt:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [ssl]
+      summary: Order a Let's Encrypt certificate, or reuse a valid one covering the names
+      description: Refused with ssl_pending while an order for the site runs, and with dns_not_pointing (details.names, details.ip) before Let's Encrypt is asked.
+      requestBody: { content: { application/json: { schema: { type: object, required: [site], properties: { site: { type: string }, names: { type: array, items: { type: string } }, redirect_http: { type: boolean, default: true } } } } } }
+      responses:
+        "200": { description: An existing certificate was put on the site }
+        "202": { description: Ordered; HTTPS redirect turns on once issued }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/accounts/{account}/ssl/certificates:
+    parameters: [{ $ref: "#/components/parameters/account" }]
+    post:
+      tags: [ssl]
+      summary: Upload own certificate (validated first; problems per field as codes)
+      requestBody: { content: { application/json: { schema: { type: object, required: [certificate, key], properties: { name: { type: string }, certificate: { type: string }, key: { type: string }, chain: { type: string }, site: { type: string }, redirect_http: { type: boolean } } } } } }
+      responses:
+        "201": { description: Added }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/accounts/{account}/ssl/certificates/{cert}/assign:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: cert, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [ssl]
+      summary: Put a certificate on a site
+      responses:
+        "204": { description: Done }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/accounts/{account}/ssl/certificates/{cert}:
+    parameters: [{ $ref: "#/components/parameters/account" }, { name: cert, in: path, required: true, schema: { type: string } }]
+    delete:
+      tags: [ssl]
+      summary: Delete a certificate no site uses
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/accounts/{account}/ftp:
     parameters: [{ $ref: "#/components/parameters/account" }]
     get:

@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Activity, Clock, Database, ExternalLink, LogOut, Mail, Smartphone, Table2, UploadCloud, Webhook } from "lucide-react";
+import { Activity, Clock, Database, ExternalLink, LockKeyhole, LogOut, Mail, Smartphone, Table2, UploadCloud, Webhook } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/components/shell/AccountContext";
@@ -39,6 +39,7 @@ export default function More() {
     { href: `${base}/mail`, label: m.nav.mail, icon: Mail, tint: "rose" },
     { href: `${base}/ftp`, label: m.nav.ftp, icon: UploadCloud, tint: "cyan" },
     { href: `${base}/cron`, label: m.nav.cron, icon: Clock, tint: "amber" },
+    { href: `${base}/ssl`, label: m.nav.ssl, icon: LockKeyhole, tint: "emerald" },
     { href: `${base}/webhook`, label: m.nav.webhook, icon: Webhook, tint: "blue" },
     { href: `${base}/activity`, label: m.nav.activity, icon: Activity, tint: "violet" },
   ];

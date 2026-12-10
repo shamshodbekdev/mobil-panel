@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/shamshodbekdev/mobil-panel/internal/ispmgr"
-	"github.com/shamshodbekdev/mobil-panel/internal/platform/auth"
 	"github.com/shamshodbekdev/mobil-panel/internal/platform/httpx"
 )
 
@@ -247,39 +246,4 @@ func (s *Server) siteSuspend(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) siteResume(w http.ResponseWriter, r *http.Request) error {
 	return s.siteAction(w, r, "webdomain.resume", "site.resume")
-}
-
-// siteIssueSSL orders a Let's Encrypt certificate for the site and its www alias
-// and switches the site to it. Issuance needs the domain to point at the server.
-func (s *Server) siteIssueSSL(w http.ResponseWriter, r *http.Request) error {
-	a, err := writable(r)
-	if err != nil {
-		return err
-	}
-	name, ok := domain(r.PathValue("site"))
-	if !ok {
-		return httpx.NewError(http.StatusNotFound, "not_found", "Site not found.")
-	}
-	form, err := s.ISP.Call(r.Context(), "letsencrypt.generate", a.PanelUser, url.Values{"domain_name": {name}})
-	if err != nil {
-		return ispError(err)
-	}
-	v := form.Values()
-	v.Set("domain_name", name)
-	v.Set("enable_cert", "on")
-	if v.Get("crtname") == "" {
-		v.Set("crtname", name)
-	}
-	if p, _ := auth.FromContext(r.Context()); p != nil && p.Email != "" && v.Get("email") == "" {
-		v.Set("email", p.Email)
-	}
-	err = s.record(r, "site.ssl", name, ispError(s.ISP.Do(r.Context(), "letsencrypt.generate", a.PanelUser, v)))
-	if err != nil {
-		return err
-	}
-	httpx.JSON(w, http.StatusAccepted, map[string]string{
-		"status":  "requested",
-		"message": "The certificate is being issued; it usually takes a few minutes.",
-	})
-	return nil
 }

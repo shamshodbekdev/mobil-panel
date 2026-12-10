@@ -45,7 +45,7 @@ func run() error {
 	iu, _ := url.Parse(insightsURL)
 	g := gateway.New(gateway.Options{
 		Routes: []gateway.Route{
-			{Prefix: "/api/panel/", Upstream: pu, Heavy: []string{"/files/upload", "/files/zip", "/files/extract", "/files/copy", "/ssl", "/phpmyadmin"}, Public: []string{"/api/panel/v1/dbadmin/"}},
+			{Prefix: "/api/panel/", Upstream: pu, Heavy: []string{"/files/upload", "/files/zip", "/files/extract", "/files/copy", "/ssl", "/ssl/letsencrypt", "/ssl/certificates", "/phpmyadmin"}, Public: []string{"/api/panel/v1/dbadmin/"}},
 			{Prefix: "/api/insights/", Upstream: iu},
 		},
 		Verifier:     auth.NewVerifier(jwtSecret, jwtIssuer, jwtAudience),
