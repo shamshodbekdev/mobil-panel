@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+/*
+ * Themes: <html data-theme="light|dark">, light by default. Components use
+ * semantic tokens only (text-fg, bg-card, border-line ...), so one set of
+ * classes serves both themes. Motion uses transform and opacity only.
+ */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-background: #0b0f17;
+  --color-surface: #111827;
+  --color-elevated: #151d2e;
+  --color-card: #121a29;
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-line-strong: rgb(255 255 255 / 0.13);
+  --color-scrim: rgb(3 5 10 / 0.6);
+
+  --color-fg: #f8fafc;
+  --color-fg-muted: #d1d5db;
+  --color-fg-subtle: #a3acbb;
+  --color-fg-faint: #8b93a3;
+  --color-fg-ghost: #4b5563;
+
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-accent-400: #22d3ee;
+  --color-accent-500: #06b6d4;
+
+  /* tinted surfaces for icon tiles: one hue per area of the panel */
+  --color-tint-blue: rgb(59 130 246 / 0.16);
+  --color-tint-violet: rgb(139 92 246 / 0.16);
+  --color-tint-emerald: rgb(16 185 129 / 0.16);
+  --color-tint-amber: rgb(245 158 11 / 0.16);
+  --color-tint-rose: rgb(244 63 94 / 0.16);
+  --color-tint-cyan: rgb(6 182 212 / 0.16);
+  --color-ink-blue: #93c5fd;
+  --color-ink-violet: #c4b5fd;
+  --color-ink-emerald: #6ee7b7;
+  --color-ink-amber: #fcd34d;
+  --color-ink-rose: #fda4af;
+  --color-ink-cyan: #67e8f9;
+
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+
+  --shadow-card: var(--elevation-card);
+  --shadow-pop: var(--elevation-pop);
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --animate-rise: rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-sheet: sheet 0.34s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-fade: fade 0.2s ease-out both;
+  --animate-pop: pop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+:root {
+  color-scheme: dark;
+  --elevation-card: 0 1px 0 rgb(255 255 255 / 0.03) inset;
+  --elevation-pop: 0 18px 48px -12px rgb(0 0 0 / 0.6);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-background: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-elevated: #ffffff;
+  --color-card: #ffffff;
+  --color-line: rgb(9 9 11 / 0.08);
+  --color-line-strong: rgb(9 9 11 / 0.14);
+  --color-scrim: rgb(9 9 11 / 0.34);
+
+  --color-fg: #0b0d12;
+  --color-fg-muted: #353a45;
+  --color-fg-subtle: #4f5562;
+  --color-fg-faint: #5f6570;
+  --color-fg-ghost: #a1a1aa;
+
+  --color-primary-400: #1d4ed8;
+  --color-accent-400: #0e7490;
+
+  --color-tint-blue: #e8f0fe;
+  --color-tint-violet: #f1ebfe;
+  --color-tint-emerald: #e4f7ef;
+  --color-tint-amber: #fdf3dc;
+  --color-tint-rose: #fde8ec;
+  --color-tint-cyan: #e0f6fa;
+  --color-ink-blue: #1d4ed8;
+  --color-ink-violet: #6d28d9;
+  --color-ink-emerald: #047857;
+  --color-ink-amber: #92400e;
+  --color-ink-rose: #be123c;
+  --color-ink-cyan: #0e7490;
+
+  --color-ok: #047857;
+  --color-warn: #92400e;
+  --color-bad: #b91c1c;
+
+  --elevation-card: 0 1px 2px rgb(9 9 11 / 0.04), 0 2px 8px -2px rgb(9 9 11 / 0.05);
+  --elevation-pop: 0 8px 20px -4px rgb(9 9 11 / 0.1), 0 24px 56px -16px rgb(9 9 11 / 0.22);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+/* safe areas for notched phones in standalone mode */
+.pt-safe { padding-top: max(env(safe-area-inset-top), 0px); }
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-line);
+  border-radius: 0.75rem;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08), transparent);
+  animation: shimmer 1.4s infinite;
+}
+:root[data-theme="light"] .skeleton::after {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.7), transparent);
+}
+
+.tap {
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.tap:active {
+  transform: scale(0.97);
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
