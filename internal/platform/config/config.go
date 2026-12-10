@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -128,6 +129,22 @@ func (l *Loader) URL(key, def string) string {
 		return v
 	}
 	return strings.TrimRight(v, "/")
+}
+
+// Endpoint parses an optional connection URL whose scheme is one of schemes,
+// such as redis://:password@redis:6379/6. Empty means "not configured". The
+// value is never echoed back in errors: it usually carries a password.
+func (l *Loader) Endpoint(key string, schemes ...string) string {
+	v, ok := l.raw(key)
+	if !ok {
+		return ""
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Host == "" || !slices.Contains(schemes, u.Scheme) {
+		l.fail(key, "must be a %s URL", strings.Join(schemes, " or "))
+		return ""
+	}
+	return v
 }
 
 // List splits a comma-separated value, dropping empty items.

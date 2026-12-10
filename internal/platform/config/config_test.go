@@ -65,3 +65,28 @@ func TestLoaderCollectsEveryProblem(t *testing.T) {
 		}
 	}
 }
+
+func TestEndpoint(t *testing.T) {
+	l := FromMap(map[string]string{
+		"REDIS": "redis://:secret@redis:6379/6",
+		"BAD":   "http://:secret@redis:6379",
+		"EMPTY": "",
+	})
+	if got := l.Endpoint("REDIS", "redis", "rediss"); got != "redis://:secret@redis:6379/6" {
+		t.Errorf("Endpoint = %q", got)
+	}
+	if got := l.Endpoint("EMPTY", "redis"); got != "" {
+		t.Errorf("empty Endpoint = %q", got)
+	}
+	if err := l.Err(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	l.Endpoint("BAD", "redis", "rediss")
+	err := l.Err()
+	if err == nil || !strings.Contains(err.Error(), "BAD") {
+		t.Fatalf("expected an error for BAD, got %v", err)
+	}
+	if strings.Contains(err.Error(), "secret") {
+		t.Fatalf("error leaks the value: %v", err)
+	}
+}

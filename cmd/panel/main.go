@@ -44,7 +44,7 @@ func run() error {
 		ispParallel = cfg.Int("ISPMANAGER_MAX_CONCURRENT", 8, 1, 64)
 		socket      = cfg.String("FSAGENT_SOCKET", "/run/xosting-fsagent/agent.sock")
 		fsKey       = cfg.Secret("FSAGENT_KEY", 32)
-		redisURL    = cfg.URL("REDIS_URL", "")
+		redisURL    = cfg.Endpoint("REDIS_URL", "redis", "rediss")
 		stream      = cfg.String("AUDIT_STREAM", "panel.audit")
 		maxUpload   = cfg.Int("MAX_UPLOAD_MB", 512, 1, 10240)
 		proxies     = cfg.List("TRUSTED_PROXIES", []string{"127.0.0.1/32", "172.16.0.0/12"})
