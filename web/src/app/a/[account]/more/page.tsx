@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Activity, Clock, Database, ExternalLink, LogOut, Mail, Smartphone, UploadCloud } from "lucide-react";
+import { Activity, Clock, Database, ExternalLink, LogOut, Mail, Smartphone, UploadCloud, Webhook } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/components/shell/AccountContext";
@@ -38,6 +38,7 @@ export default function More() {
     { href: `${base}/mail`, label: m.nav.mail, icon: Mail, tint: "rose" },
     { href: `${base}/ftp`, label: m.nav.ftp, icon: UploadCloud, tint: "cyan" },
     { href: `${base}/cron`, label: m.nav.cron, icon: Clock, tint: "amber" },
+    { href: `${base}/webhook`, label: m.nav.webhook, icon: Webhook, tint: "blue" },
     { href: `${base}/activity`, label: m.nav.activity, icon: Activity, tint: "violet" },
   ];
 
@@ -47,7 +48,7 @@ export default function More() {
       <div className="space-y-5 px-4 pb-6">
         <div className="grid grid-cols-2 gap-3">
           {sections.map((s, i) => (
-            <Link key={s.href} href={s.href} className={clsx("tap animate-rise", i === sections.length - 1 && "col-span-2")} style={{ animationDelay: `${i * 35}ms` }}>
+            <Link key={s.href} href={s.href} className={clsx("tap animate-rise", i === sections.length - 1 && sections.length % 2 === 1 && "col-span-2")} style={{ animationDelay: `${i * 35}ms` }}>
               <Card className="flex items-center gap-3 p-4">
                 <IconTile tint={s.tint}>
                   <s.icon className="size-5" />

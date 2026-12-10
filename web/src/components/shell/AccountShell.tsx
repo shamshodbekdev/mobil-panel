@@ -36,7 +36,7 @@ export function AccountShell({ id, children }: { id: string; children: React.Rea
     { href: base, label: m.nav.home, icon: House, exact: true },
     { href: `${base}/files`, label: m.nav.files, icon: FolderOpen },
     { href: `${base}/sites`, label: m.nav.sites, icon: Globe },
-    { href: `${base}/more`, label: m.nav.more, icon: LayoutGrid, also: ["databases", "ftp", "cron", "mail", "activity"] },
+    { href: `${base}/more`, label: m.nav.more, icon: LayoutGrid, also: ["databases", "ftp", "cron", "mail", "webhook", "activity"] },
   ];
 
   let body: React.ReactNode;
