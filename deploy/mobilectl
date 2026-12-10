@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Operate m.xosting.net on the platform host. Run as root from the repository root.
+#
+#   deploy/mobilectl env       create /etc/xosting-mobile/{mobile,fsagent}.env (keeps existing values)
+#   deploy/mobilectl fsagent   build and (re)install the host file agent and its systemd unit
+#   deploy/mobilectl db        create insights_db and its role in the platform's PostgreSQL
+#   deploy/mobilectl up        build and start the containers
+#   deploy/mobilectl nginx     install the m.xosting.net vhost (through the platform's xostingctl)
+#   deploy/mobilectl status    health of every part
+#   deploy/mobilectl logs [svc]
+#
+# Secrets never pass through arguments or output: they are copied from the
+# platform's .env into root-only files and read by docker compose from there.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+PLATFORM="${PLATFORM_DIR:-/var/www/xosting-backend}"
+CONF=/etc/xosting-mobile
+ENV_FILE="$CONF/mobile.env"
+AGENT_ENV="$CONF/fsagent.env"
+GROUP=xosting-fsagent
+BIN=/usr/local/libexec/xosting-fsagent
+COMPOSE=(docker compose -f deploy/docker-compose.yml --env-file "$ENV_FILE")
+
+die() { echo "mobilectl: $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "run as root"
+
+# value KEY FILE: the value of KEY in a dotenv file, without printing it
+value() { sed -n "s/^$1=//p" "$2" | tail -n1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"; }
+random() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-48}"; }
+
+# set_kv FILE KEY VALUE: add or keep (never overwrite) a key
+set_kv() {
+  grep -q "^$2=" "$1" 2>/dev/null && return 0
+  printf '%s=%s\n' "$2" "$3" >> "$1"
+}
+
+cmd_env() {
+  [ -r "$PLATFORM/.env" ] || die "platform .env not found in $PLATFORM"
+  getent group "$GROUP" >/dev/null || groupadd --system "$GROUP"
+  local gid; gid="$(getent group "$GROUP" | cut -d: -f3)"
+  install -d -m 700 "$CONF"
+  umask 077
+  touch "$ENV_FILE" "$AGENT_ENV"
+
+  local key
+  key="$(value FSAGENT_KEY "$AGENT_ENV")"; [ -n "$key" ] || key="$(random 64)"
+  set_kv "$AGENT_ENV" FSAGENT_KEY "$key"
+  set_kv "$AGENT_ENV" FSAGENT_SOCKET /run/xosting-fsagent/agent.sock
+  set_kv "$AGENT_ENV" FSAGENT_SOCKET_GID "$gid"
+  set_kv "$AGENT_ENV" FSAGENT_HOME_BASE /var/www
+  set_kv "$AGENT_ENV" FSAGENT_USER_PREFIX uxs
+
+  set_kv "$ENV_FILE" FSAGENT_KEY "$key"
+  set_kv "$ENV_FILE" FSAGENT_SOCKET_GID "$gid"
+  local k
+  for k in JWT_SECRET JWT_ISSUER JWT_AUDIENCE ISPMANAGER_URL ISPMANAGER_USERNAME ISPMANAGER_PASSWORD ISPMANAGER_VERIFY_TLS REDIS_PASSWORD; do
+    local v; v="$(value "$k" "$PLATFORM/.env")"
+    [ -n "$v" ] || [ "$k" = ISPMANAGER_VERIFY_TLS ] || die "$k is not set in the platform .env"
+    [ -z "$v" ] || set_kv "$ENV_FILE" "$k" "$v"
+  done
+  set_kv "$ENV_FILE" INSIGHTS_DB_PASSWORD "$(random 40)"
+  set_kv "$ENV_FILE" POSTGRES_USER "$(value POSTGRES_USER "$PLATFORM/.env")"
+  chmod 600 "$ENV_FILE" "$AGENT_ENV"
+  echo "env ready in $CONF (socket group $GROUP, gid $gid)"
+}
+
+cmd_fsagent() {
+  [ -s "$AGENT_ENV" ] || die "run 'mobilectl env' first"
+  local out; out="$(mktemp -d)"
+  trap 'rm -rf "$out"' RETURN
+  DOCKER_BUILDKIT=1 docker build -q --target fsagent --output "type=local,dest=$out" . >/dev/null
+  install -D -m 755 -o root -g root "$out/fsagent" "$BIN.new"
+  mv -f "$BIN.new" "$BIN"
+  install -m 644 deploy/systemd/xosting-fsagent.service /etc/systemd/system/xosting-fsagent.service
+  systemctl daemon-reload
+  systemctl enable --quiet xosting-fsagent
+  systemctl restart xosting-fsagent
+  sleep 1
+  systemctl is-active --quiet xosting-fsagent || { journalctl -u xosting-fsagent -n 20 --no-pager; die "fsagent did not start"; }
+  echo "fsagent running: $(stat -c '%A %U:%G' /run/xosting-fsagent/agent.sock) /run/xosting-fsagent/agent.sock"
+}
+
+cmd_db() {
+  local pw pgu
+  pw="$(value INSIGHTS_DB_PASSWORD "$ENV_FILE")"; [ -n "$pw" ] || die "run 'mobilectl env' first"
+  pgu="$(value POSTGRES_USER "$ENV_FILE")"
+  docker exec -i xosting-postgres-1 psql -v ON_ERROR_STOP=1 -q -U "${pgu:-postgres}" -d postgres -v pw="$pw" <<'SQL'
+SELECT 'CREATE ROLE insights_user LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'insights_user') \gexec
+ALTER ROLE insights_user PASSWORD :'pw';
+SELECT 'CREATE DATABASE insights_db OWNER insights_user' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'insights_db') \gexec
+REVOKE ALL ON DATABASE insights_db FROM PUBLIC;
+SQL
+  echo "insights_db ready"
+}
+
+cmd_nginx() {
+  # the platform owns nginx: its xostingctl installs our vhost from MOBILE_SRC
+  local src="$PWD"
+  (cd "$PLATFORM" && MOBILE_SRC="$src" deploy/xostingctl nginx)
+}
+
+cmd_status() {
+  printf '%-10s %s\n' fsagent "$(systemctl is-active xosting-fsagent || true)"
+  "${COMPOSE[@]}" ps --format '{{.Service}}\t{{.State}}\t{{.Status}}'
+  printf '%-10s %s\n' web "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3005/manifest.webmanifest)"
+  printf '%-10s %s\n' gateway "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8096/healthz)"
+}
+
+case "${1:-}" in
+  env)     cmd_env ;;
+  fsagent) cmd_fsagent ;;
+  db)      cmd_db ;;
+  up)      "${COMPOSE[@]}" up -d --build --remove-orphans ;;
+  nginx)   cmd_nginx ;;
+  status)  cmd_status ;;
+  logs)    shift; "${COMPOSE[@]}" logs -f --tail=200 "$@" ;;
+  compose) shift; "${COMPOSE[@]}" "$@" ;;
+  *)       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+esac

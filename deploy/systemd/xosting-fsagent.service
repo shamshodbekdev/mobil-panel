@@ -1,0 +1,42 @@
+# File agent of the mobile panel: does file work in a customer's home directory
+# under that customer's own uid. Root only to switch uid; every request runs in a
+# fresh child with the customer's credentials, no_new_privs and an openat2 jail.
+[Unit]
+Description=Xosting mobile panel file agent
+Documentation=https://github.com/shamshodbekdev/mobil-panel/blob/main/docs/security.md
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/xosting-mobile/fsagent.env
+ExecStart=/usr/local/libexec/xosting-fsagent
+Restart=always
+RestartSec=2
+
+# The socket directory is bind-mounted into the panel container: keep the same
+# directory across restarts so the mount never goes stale.
+RuntimeDirectory=xosting-fsagent
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+Group=xosting-fsagent
+
+UMask=0077
+LimitCORE=0
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_CHOWN CAP_KILL CAP_DAC_READ_SEARCH
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target
