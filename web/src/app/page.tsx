@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { Badge, Card, EmptyState, ErrorState, IconTile, ListSkeleton } from "@/components/ui";
-import { Logo } from "@/components/shell/Logo";
+import { Wordmark } from "@/components/shell/Logo";
 import { DASHBOARD_URL } from "@/lib/api";
 import { errorText, useResource } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
@@ -24,12 +24,10 @@ function Accounts() {
 
   return (
     <main className="pt-safe mx-auto min-h-dvh max-w-lg px-5 pb-10">
-      <div className="flex items-center gap-3 pt-6 pb-6">
-        <Logo className="size-10" />
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight">{m.accounts.title}</h1>
-          <p className="text-xs text-fg-faint">{m.accounts.choose}</p>
-        </div>
+      <div className="pt-6 pb-6">
+        <Wordmark className="h-7" priority />
+        <h1 className="mt-6 text-[24px] font-extrabold tracking-tight">{m.accounts.title}</h1>
+        <p className="text-[14px] text-fg-faint">{m.accounts.choose}</p>
       </div>
       {loading && !data && <ListSkeleton rows={3} />}
       {error ? <ErrorState message={errorText(error, m)} onRetry={reload} /> : null}
@@ -39,7 +37,7 @@ function Accounts() {
           title={m.accounts.empty}
           hint={m.accounts.emptyHint}
           action={
-            <a href={`${DASHBOARD_URL}/hosting`} className="tap inline-flex h-11 items-center gap-2 rounded-2xl bg-primary-600 px-4 text-sm font-semibold text-white">
+            <a href={`${DASHBOARD_URL}/dashboard/plans`} className="tap inline-flex h-11 items-center gap-2 rounded-2xl bg-primary-600 px-4 text-sm font-semibold text-white">
               <ShoppingBag className="size-4" aria-hidden /> {m.accounts.order}
             </a>
           }

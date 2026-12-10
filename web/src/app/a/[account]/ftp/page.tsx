@@ -27,6 +27,7 @@ export default function FTPPage() {
     <div>
       <PageHeader
         title={m.ftp.title}
+        subtitle={m.help.ftp}
         back
         actions={!readOnly && (
           <IconButton label={m.ftp.add} onClick={() => setAdding(true)} className="bg-primary-600 text-white hover:bg-primary-600">

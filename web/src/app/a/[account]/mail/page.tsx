@@ -40,6 +40,7 @@ function MailPage() {
     <div>
       <PageHeader
         title={m.mail.title}
+        subtitle={m.help.mail}
         back
         actions={!readOnly && (
           <IconButton label={tab === "boxes" ? m.mail.addBox : m.mail.addDomain} onClick={() => setSheet(tab === "boxes" && !noDomains ? "box" : "domain")} className="bg-primary-600 text-white hover:bg-primary-600">

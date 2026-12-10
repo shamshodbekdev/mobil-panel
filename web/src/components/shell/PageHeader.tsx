@@ -9,16 +9,16 @@ export function PageHeader({ title, subtitle, back, actions }: { title: string; 
   const router = useRouter();
   const { m } = useI18n();
   return (
-    <header className="pt-safe sticky top-0 z-20 bg-background/85 backdrop-blur-xl">
-      <div className="flex min-h-15 items-center gap-1 px-3">
+    <header className="pt-safe sticky top-0 z-20 bg-background">
+      <div className="flex min-h-16 items-center gap-1 px-3 py-1.5">
         {back && (
           <IconButton label={m.common.back} onClick={() => (back === true ? router.back() : router.push(back))}>
             <ChevronLeft className="size-6" />
           </IconButton>
         )}
         <div className={back ? "min-w-0 flex-1" : "min-w-0 flex-1 pl-2"}>
-          <h1 className="truncate text-xl font-extrabold tracking-tight">{title}</h1>
-          {subtitle && <p className="truncate text-xs text-fg-faint">{subtitle}</p>}
+          <h1 className="truncate text-[22px] leading-tight font-extrabold tracking-tight">{title}</h1>
+          {subtitle && <p className="line-clamp-2 text-[13px] leading-snug text-fg-faint">{subtitle}</p>}
         </div>
         {actions && <div className="flex items-center">{actions}</div>}
       </div>

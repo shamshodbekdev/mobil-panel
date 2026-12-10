@@ -61,7 +61,7 @@ export function AccountShell({ id, children }: { id: string; children: React.Rea
       <main className="pb-[calc(env(safe-area-inset-bottom)+88px)]">{body}</main>
       <nav
         aria-label="Main"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t border-line bg-surface/95 backdrop-blur-2xl backdrop-saturate-150"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t border-line bg-surface shadow-[0_-6px_24px_-12px_rgb(9_9_11/0.18)]"
       >
         <ul className="grid grid-cols-4">
           {tabs.map((t) => {
@@ -73,9 +73,9 @@ export function AccountShell({ id, children }: { id: string; children: React.Rea
                 <Link
                   href={t.href}
                   aria-current={active ? "page" : undefined}
-                  className={clsx("tap flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-semibold", active ? "text-primary-500 light:text-primary-600" : "text-fg-faint")}
+                  className={clsx("tap flex flex-col items-center gap-1 pt-2 pb-2 text-[12px] font-semibold", active ? "text-primary-600 dark:text-primary-400" : "text-fg-faint")}
                 >
-                  <span className={clsx("grid h-8 w-14 place-items-center rounded-full transition-colors", active && "bg-primary-500/12")}>
+                  <span className={clsx("grid h-8 w-16 place-items-center rounded-full transition-colors", active && "bg-primary-500/15")}>
                     <Icon className="size-5.5" strokeWidth={active ? 2.4 : 2} aria-hidden />
                   </span>
                   {t.label}

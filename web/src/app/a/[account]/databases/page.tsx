@@ -58,6 +58,7 @@ function Databases() {
     <div>
       <PageHeader
         title={m.db.title}
+        subtitle={m.help.databases}
         back
         actions={!readOnly && (
           <IconButton label={m.db.add} onClick={() => setAdding(true)} className="bg-primary-600 text-white hover:bg-primary-600">

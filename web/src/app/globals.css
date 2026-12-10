@@ -171,6 +171,14 @@ body {
   transform: scale(0.97);
 }
 
+/* the xosting.net logo's colours: deep navy into blue and the cloud's cyan (no blur) */
+.brand-hero {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(34 211 238 / 0.35), transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, rgb(99 102 241 / 0.35), transparent 60%),
+    linear-gradient(140deg, #0b1630 0%, #13307a 48%, #1d5fe0 100%);
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 

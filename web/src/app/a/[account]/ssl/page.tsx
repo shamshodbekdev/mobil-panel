@@ -67,6 +67,7 @@ export default function SSLPage() {
     <div>
       <PageHeader
         title={m.ssl.title}
+        subtitle={m.help.ssl}
         back
         actions={
           <IconButton label={m.common.refresh} onClick={reload}>
@@ -239,11 +240,11 @@ function SiteCard({
         </div>
       )}
       {!readOnly && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button size="sm" variant={good ? "secondary" : "primary"} icon={<ShieldCheck className="size-4" />} disabled={state === "pending"} onClick={onOrder}>
+        <div className="mt-3 grid gap-2">
+          <Button size="md" variant={good ? "secondary" : "primary"} icon={<ShieldCheck className="size-4" />} disabled={state === "pending"} onClick={onOrder}>
             {good ? m.ssl.renew : m.ssl.getFree}
           </Button>
-          <Button size="sm" variant="secondary" icon={<Lock className="size-4" />} onClick={onChoose}>
+          <Button size="md" variant="secondary" icon={<Lock className="size-4" />} onClick={onChoose}>
             {m.ssl.change}
           </Button>
         </div>

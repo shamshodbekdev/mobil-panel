@@ -24,7 +24,7 @@ export default function ActivityPage() {
 
   return (
     <div>
-      <PageHeader title={m.activity.title} back />
+      <PageHeader title={m.activity.title} subtitle={m.help.activity} back />
       <div className="px-4">
         {first.loading && !first.data && <ListSkeleton rows={6} />}
         {first.error ? <ErrorState message={errorText(first.error, m)} onRetry={first.reload} /> : null}

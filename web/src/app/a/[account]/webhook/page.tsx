@@ -32,7 +32,7 @@ export default function WebhookPage() {
 
   return (
     <div>
-      <PageHeader title={m.webhook.title} back />
+      <PageHeader title={m.webhook.title} subtitle={m.help.webhook} back />
       <div className="space-y-4 px-4 pb-6">
         {connected ? (
           <Connected value={connected} onChange={setConnected} onDisconnect={() => setConnected(null)} />

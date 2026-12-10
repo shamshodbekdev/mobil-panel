@@ -1,15 +1,26 @@
-export function Logo({ className }: { className?: string }) {
+import clsx from "clsx";
+import Image from "next/image";
+
+/** The xosting.net app mark (rounded square), as on every xosting.net site. */
+export function Logo({ className, priority }: { className?: string; priority?: boolean }) {
+  return <Image src="/brand/logo-mark.png" alt="xosting.net" width={460} height={465} priority={priority} sizes="96px" className={clsx("rounded-[22%]", className)} />;
+}
+
+/**
+ * The full xosting.net logo. The "xosting" word is white in the file: inverted
+ * with the hue kept it reads dark on the light theme, as on xosting.net.
+ * `onDark` keeps the original colours on a dark background in either theme.
+ */
+export function Wordmark({ className, priority, onDark }: { className?: string; priority?: boolean; onDark?: boolean }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} role="img" aria-label="Xosting">
-      <defs>
-        <linearGradient id="xg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3b82f6" />
-          <stop offset="0.55" stopColor="#6366f1" />
-          <stop offset="1" stopColor="#06b6d4" />
-        </linearGradient>
-      </defs>
-      <rect width="48" height="48" rx="14" fill="url(#xg)" />
-      <path d="M15 15l18 18M33 15L15 33" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" />
-    </svg>
+    <Image
+      src="/brand/logo-full.png"
+      alt="xosting.net"
+      width={600}
+      height={130}
+      priority={priority}
+      sizes="200px"
+      className={clsx("h-7 w-auto", !onDark && "light:hue-rotate-180 light:invert", className)}
+    />
   );
 }

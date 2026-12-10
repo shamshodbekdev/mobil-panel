@@ -28,6 +28,7 @@ function Sites() {
     <div>
       <PageHeader
         title={m.sites.title}
+        subtitle={m.help.sites}
         actions={
           !readOnly && (
             <IconButton label={m.sites.add} onClick={() => setAdding(true)} className="bg-primary-600 text-white hover:bg-primary-600">

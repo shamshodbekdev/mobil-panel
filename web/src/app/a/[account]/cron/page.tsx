@@ -29,6 +29,7 @@ export default function CronPage() {
     <div>
       <PageHeader
         title={m.cron.title}
+        subtitle={m.help.cron}
         back
         actions={!readOnly && (
           <IconButton label={m.cron.add} onClick={() => setAdding(true)} className="bg-primary-600 text-white hover:bg-primary-600">
