@@ -77,12 +77,23 @@ function tintFor(e: Entry) {
   return "bg-fg/5 text-fg-subtle";
 }
 
+/**
+ * Where the Files tab opens without ?path=: the sites folder. On a phone most
+ * people come to change their site, and its files live in www/<domain>, not in
+ * the home folder. The breadcrumb's home button still opens the home itself.
+ */
+const START_FOLDER = "/www";
+
+function folderOf(params: URLSearchParams): string {
+  return params.get("path") || START_FOLDER;
+}
+
 function FileManager() {
   const { m, locale } = useI18n();
   const { panel, readOnly } = useAccount();
   const router = useRouter();
   const params = useSearchParams();
-  const path = params.get("path") || "/";
+  const path = folderOf(params);
   const toast = useToast();
   const run = useAction();
 
@@ -101,6 +112,12 @@ function FileManager() {
   useEffect(() => {
     if (params.get("upload") === "1") router.replace(`?path=${encodeURIComponent(path)}`);
   }, [params, path, router]);
+
+  // a hosting without www/ (unusual): start from the home folder instead
+  const missingStart = !params.get("path") && listing.error instanceof ApiError && listing.error.code === "not_found";
+  useEffect(() => {
+    if (missingStart) router.replace("?path=%2F");
+  }, [missingStart, router]);
 
   const entries = useMemo(() => {
     const list = [...(listing.data?.entries ?? [])].sort((a, b) =>
@@ -612,7 +629,7 @@ function TransferSheet({ mode, initial, onClose, onSubmit }: { mode: "move" | "c
 
 /** A folder change remounts the manager: selection, filter and search start fresh. */
 function KeyedByFolder() {
-  const path = useSearchParams().get("path") || "/";
+  const path = folderOf(useSearchParams());
   return <FileManager key={path} />;
 }
 
