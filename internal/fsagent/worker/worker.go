@@ -16,6 +16,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -305,26 +306,26 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	out := make([]batchResult, 0, len(paths))
-	failed := 0
+	var first error // when nothing could be deleted, the answer is the first reason
 	for _, p := range paths {
 		res := batchResult{Path: "/" + p}
 		if err := h.root.Remove(p); err != nil {
 			var e *httpx.Error
-			if errors.As(fail(err), &e) {
-				res.Error = e.Code
-			} else {
-				res.Error = "internal"
+			if !errors.As(fail(err), &e) {
 				h.log.Error("delete failed", slog.Any("error", err))
+				e = httpx.ErrInternal
 			}
-			failed++
+			res.Error = e.Code
+			if first == nil {
+				first = e
+			}
 		}
 		out = append(out, res)
 	}
-	status := 200
-	if failed == len(paths) {
-		status = 409
+	if first != nil && !slices.ContainsFunc(out, func(r batchResult) bool { return r.Error == "" }) {
+		return first
 	}
-	httpx.JSON(w, status, map[string]any{"results": out, "failed": failed})
+	httpx.JSON(w, http.StatusOK, map[string]any{"results": out})
 	return nil
 }
 

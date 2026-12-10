@@ -354,9 +354,16 @@ func TestCron(t *testing.T) {
 		t.Fatal("invalid job reached ISPmanager")
 	}
 
+	// what ISPmanager lists once the job is stored: the reply carries its id
+	stored := "*/5 * * * *\tphp ~/www/site.uz/artisan schedule:run"
+	h.isp.rows["scheduler"] = []ispmgr.Row{{"key": stored, "command": "php ~/www/site.uz/artisan schedule:run", "interval": "*/5 * * * *", "active": "on"}}
 	rec := h.do("POST", base+"/cron", map[string]string{"command": "php ~/www/site.uz/artisan schedule:run", "schedule": "*/5 * * * *"})
 	if rec.Code != 201 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var job CronJob
+	if err := json.Unmarshal(rec.Body.Bytes(), &job); err != nil || job.ID != cronID(stored) || !job.Active {
+		t.Fatalf("created job = %+v (%v)", job, err)
 	}
 	c := h.isp.last("scheduler.edit")
 	if c.params.Get("schedule_type") != "type_expert" || c.params.Get("input_min") != "*/5" || c.params.Get("input_dweek") != "*" {

@@ -197,6 +197,12 @@ func TestFileOperationsRunAsTheHostingUser(t *testing.T) {
 	if res[0].Error != "" || res[1].Error != "" || res[2].Error != "protected" {
 		t.Fatalf("delete results = %+v", res)
 	}
+	// nothing deleted at all: the reason comes back as the error itself
+	_, err = c.Delete(ctx, u, []string{"/www"})
+	var denied *httpx.Error
+	if !errors.As(err, &denied) || denied.Status != 403 || denied.Code != "protected" {
+		t.Fatalf("deleting only /www: %v", err)
+	}
 }
 
 func TestOneCustomerCannotReachAnother(t *testing.T) {

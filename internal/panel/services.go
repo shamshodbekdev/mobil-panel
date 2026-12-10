@@ -368,7 +368,17 @@ func (s *Server) cronCreate(w http.ResponseWriter, r *http.Request) error {
 	if err := s.record(r, "cron.create", in.Schedule+" "+cmd, ispError(s.ISP.Do(r.Context(), "scheduler.edit", a.PanelUser, v))); err != nil {
 		return err
 	}
-	httpx.JSON(w, http.StatusCreated, map[string]string{"schedule": strings.Join(fields, " "), "command": cmd})
+	// ISPmanager does not answer with the new key: find the job it just stored
+	created := CronJob{Command: cmd, Schedule: strings.Join(fields, " "), Active: true, Description: in.Description}
+	if jobs, err := s.cronJobs(r, a.PanelUser); err == nil {
+		for i := len(jobs) - 1; i >= 0; i-- {
+			if jobs[i].Command == cmd && strings.Join(strings.Fields(jobs[i].Schedule), " ") == created.Schedule {
+				created = jobs[i]
+				break
+			}
+		}
+	}
+	httpx.JSON(w, http.StatusCreated, created)
 	return nil
 }
 
