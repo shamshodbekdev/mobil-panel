@@ -1,4 +1,4 @@
-import type { Locale } from "./i18n.tsx";
+import type { Locale } from "./settings.ts";
 
 const units = ["B", "KB", "MB", "GB", "TB"];
 

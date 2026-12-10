@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { ToastProvider } from "@/components/ui";
 import { SessionGate } from "@/components/shell/SessionGate";
 import { ServiceWorker } from "@/components/shell/ServiceWorker";
-import { I18nProvider, LANG_COOKIE, isLocale } from "@/lib/i18n";
-import { THEME_SCRIPT } from "@/lib/theme";
+import { I18nProvider } from "@/lib/i18n";
+import { LANG_COOKIE, THEME_SCRIPT, isLocale } from "@/lib/settings";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f7f7f8",
+  themeColor: "#f4f5f7",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

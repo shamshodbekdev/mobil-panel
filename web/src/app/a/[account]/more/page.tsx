@@ -8,7 +8,8 @@ import { useAccount } from "@/components/shell/AccountContext";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, Card, IconTile, Segmented, type Tint } from "@/components/ui";
 import { DASHBOARD_URL, currentClaims, logout } from "@/lib/api";
-import { useI18n, type Locale } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import type { Locale } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
 
 type InstallPrompt = Event & { prompt: () => Promise<void> };
