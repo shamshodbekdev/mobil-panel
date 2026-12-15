@@ -247,3 +247,93 @@ func TestUploadOwnCertificate(t *testing.T) {
 		t.Fatalf("not put on the site: %v", p)
 	}
 }
+
+// ISPmanager's JSON list shows the type as display text and has no cert_type
+// for Let's Encrypt certificates: an issued one must still read as valid.
+func TestSSLOverviewJSONTypes(t *testing.T) {
+	h := sslHarness(t, fakeDNS{"shop.uz": {"203.0.113.10"}, "www.shop.uz": {"203.0.113.10"}})
+	h.isp.rows["sslcert"] = []ispmgr.Row{
+		{"key": "shop.uz_le1", "info": "shop.uz www.shop.uz", "type": "Existing ", "is_letsencrypt": "on", "valid_after": "2099-03-01", "webdomains": "shop.uz"},
+		{"key": "shop.uz_le3", "info": "shop.uz", "type": "Self-signed", "is_letsencrypt": "on", "letsencrypt_failed": "on", "valid_after": "2099-12-01"},
+		{"key": "shop.uz", "info": "shop.uz", "type": "Self-signed", "cert_type": "ssl_selfsigned", "valid_after": "2099-01-01"},
+		{"key": "own", "info": "shop.uz", "type": "Existing ", "cert_type": "ssl_existing", "valid_after": "2099-01-01"},
+	}
+	rec := h.do("GET", base+"/ssl", nil)
+	var out struct {
+		Certificates []Certificate
+		Sites        []SiteSSL
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	got := map[string]string{}
+	for _, c := range out.Certificates {
+		got[c.Name] = c.Kind + "/" + c.State
+	}
+	want := map[string]string{"shop.uz_le1": "letsencrypt/valid", "shop.uz_le3": "letsencrypt/failed", "shop.uz": "selfsigned/valid", "own": "custom/valid"}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: %s, want %s", k, got[k], v)
+		}
+	}
+	if out.Sites[0].State != "valid" {
+		t.Errorf("site shown as %q with a valid Let's Encrypt certificate", out.Sites[0].State)
+	}
+
+	// and the button reuses it instead of ordering again
+	if rec := h.do("POST", base+"/ssl/letsencrypt", map[string]any{"site": "shop.uz"}); rec.Code != 200 || !strings.Contains(rec.Body.String(), "installed") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for _, c := range h.calls("letsencrypt.generate") {
+		if c.params.Get("domain") != "" {
+			t.Fatal("ordered although a valid certificate covers the site")
+		}
+	}
+}
+
+// a new order (a name the current certificate lacks) keeps the site on its
+// working certificate, and the new one goes on once issued
+func TestLetsEncryptKeepsWorkingCertificate(t *testing.T) {
+	h := sslHarness(t, fakeDNS{"shop.uz": {"203.0.113.10"}, "www.shop.uz": {"203.0.113.10"}})
+	h.isp.rows["sslcert"] = []ispmgr.Row{{"key": "shop.uz_le1", "info": "shop.uz", "type": "Existing ", "is_letsencrypt": "on", "valid_after": "2099-01-01", "webdomains": "shop.uz"}}
+	if rec := h.do("POST", base+"/ssl/letsencrypt", map[string]any{"site": "shop.uz"}); rec.Code != 202 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	back := false
+	for _, c := range h.calls("webdomain.edit") {
+		if c.params.Get("ssl_cert") == "shop.uz_le1" && c.params.Get("secure") == "on" {
+			back = true
+		}
+	}
+	if !back {
+		t.Fatal("the working certificate was not put back")
+	}
+	// issued: the new certificate replaces it
+	h.isp.mu.Lock()
+	h.isp.rows["sslcert"] = append(h.isp.rows["sslcert"], ispmgr.Row{"key": "shop.uz_le2", "info": "shop.uz www.shop.uz", "type": "Existing ", "is_letsencrypt": "on", "valid_after": "2099-01-01"})
+	h.isp.mu.Unlock()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		for _, c := range h.calls("webdomain.edit") {
+			if c.params.Get("ssl_cert") == "shop.uz_le2" && c.params.Get("redirect_http") == "on" {
+				return
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the issued certificate was not put on the site")
+}
+
+func TestSiteCreateRefusesPlatformAddresses(t *testing.T) {
+	h := newHarness(t)
+	for _, name := range []string{"xs25.xosting.net", "turbomovie.xosting.net", "xosting.net", "a.xs7.xosting.net"} {
+		rec := h.do("POST", base+"/sites", map[string]any{"name": name})
+		if rec.Code != 409 || errCode(t, rec) != "zone_reserved" {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	if len(h.calls("webdomain.edit")) != 0 {
+		t.Fatal("asked ISPmanager anyway")
+	}
+	if rec := h.do("POST", base+"/sites", map[string]any{"name": "myshop.uz"}); rec.Code != 201 {
+		t.Fatalf("own domain: %d %s", rec.Code, rec.Body)
+	}
+}

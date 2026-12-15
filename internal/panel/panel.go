@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/shamshodbekdev/mobil-panel/internal/audit"
@@ -80,6 +81,8 @@ type Server struct {
 	Deps
 	mux     *http.ServeMux
 	tickets *tickets
+	// ordering holds "user/site" while a Let's Encrypt order is being placed
+	ordering sync.Map
 }
 
 // New wires the routes.

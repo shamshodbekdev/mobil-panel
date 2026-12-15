@@ -102,7 +102,8 @@ func (fakeAccounts) Get(_ context.Context, p *auth.Principal, id string) (*hosti
 	}
 	switch id {
 	case active:
-		return &hosting.Account{ID: active, UserID: me, PanelUser: "uxs1a2b3c", Status: "active"}, nil
+		free := "xs7.xosting.net"
+		return &hosting.Account{ID: active, UserID: me, PanelUser: "uxs1a2b3c", Status: "active", Domain: "xs7.xosting.net", FreeSubdomain: &free}, nil
 	case suspended:
 		return &hosting.Account{ID: suspended, UserID: me, PanelUser: "uxs5u5p3d", Status: "suspended"}, nil
 	}

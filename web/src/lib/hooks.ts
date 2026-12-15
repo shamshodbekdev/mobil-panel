@@ -11,6 +11,11 @@ export function errorText(error: unknown, m: Messages): string {
   if (error instanceof NetworkError) return m.errors.network;
   if (error instanceof ApiError) {
     const known = (m.errors as unknown as Record<string, unknown>)[error.code];
+    // a field the screen does not show (a switch, the whole request): add the panel's reason
+    if (typeof known === "string" && error.code === "validation_error" && error.details) {
+      const first = Object.values(error.details)[0];
+      if (typeof first === "string" && first) return `${known} ${first}`;
+    }
     if (typeof known === "string") return known;
     // ISPmanager's own explanation is better than a generic line
     if (error.code === "panel_error" && error.message) return error.message;

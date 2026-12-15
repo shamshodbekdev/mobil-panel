@@ -61,11 +61,11 @@ func certFromRow(row ispmgr.Row, now time.Time) Certificate {
 	if c.Name == "" {
 		c.Name = row["name"]
 	}
-	existing := row["type"] == "ssl_existing" || row["cert_type"] == "ssl_existing"
+	existing, selfSigned := certType(row)
 	switch {
 	case row.On("is_letsencrypt"):
 		c.Kind = "letsencrypt"
-	case existing:
+	case existing && !selfSigned:
 		c.Kind = "custom"
 	default:
 		c.Kind = "selfsigned"
@@ -76,7 +76,7 @@ func certFromRow(row ispmgr.Row, now time.Time) Certificate {
 	switch {
 	case c.Kind == "letsencrypt" && (row.On("letsencrypt_processing") || row.On("letsencrypt_verifying")):
 		c.State, c.Retrying = "pending", row.On("letsencrypt_has_error")
-	case c.Kind == "letsencrypt" && !existing:
+	case c.Kind == "letsencrypt" && (!existing || selfSigned):
 		c.State = "failed"
 	default:
 		c.State = validity(c.ValidUntil, now)
@@ -85,6 +85,24 @@ func certFromRow(row ispmgr.Row, now time.Time) Certificate {
 		c.Sites = []string{}
 	}
 	return c
+}
+
+// certType tells an issued certificate from ISPmanager's self-signed stand-in.
+// The text output carries codes (type=ssl_existing), but the JSON list the panel
+// reads shows the type as display text ("Existing ", "Self-signed") and leaves
+// cert_type out for Let's Encrypt certificates: both forms are understood, or
+// every issued certificate would look failed.
+func certType(row ispmgr.Row) (existing, selfSigned bool) {
+	for _, v := range []string{row["cert_type"], row["type"]} {
+		t := strings.ToLower(strings.TrimSpace(v))
+		switch {
+		case t == "ssl_existing" || strings.HasPrefix(t, "exist"):
+			existing = true
+		case t == "ssl_selfsigned" || strings.HasPrefix(t, "self"):
+			selfSigned = true
+		}
+	}
+	return existing, selfSigned
 }
 
 func validity(until string, now time.Time) string {
@@ -257,6 +275,14 @@ func (s *Server) orderLetsEncrypt(w http.ResponseWriter, r *http.Request, user, 
 		return err
 	}
 	site := all[0]
+	// two taps in a row must not become two orders: ISPmanager lists the first
+	// one as pending only after it has been accepted
+	key := user + "/" + site
+	if _, busy := s.ordering.LoadOrStore(key, struct{}{}); busy {
+		return httpx.NewError(http.StatusConflict, "ssl_pending",
+			"A certificate for this site is already being issued. Wait for it to finish.")
+	}
+	defer s.ordering.Delete(key)
 	names := all
 	if len(wanted) > 0 {
 		names = nil
@@ -301,6 +327,18 @@ func (s *Server) orderLetsEncrypt(w http.ResponseWriter, r *http.Request, user, 
 		}
 	}
 
+	// the certificate the site works on now: ISPmanager moves the site to its
+	// self-signed stand-in for the time of the order, so it is put back right away
+	// and the new one replaces it only once issued
+	var current string
+	if doc.Str("secure") == "on" {
+		for _, c := range certs {
+			if c.Name == doc.Str("ssl_cert") && c.Kind != "selfsigned" && (c.State == "valid" || c.State == "expiring") {
+				current = c.Name
+			}
+		}
+	}
+
 	form, err := s.ISP.Call(r.Context(), "letsencrypt.generate", user, url.Values{"domain_name": {site}})
 	if err != nil {
 		return ispError(err)
@@ -328,17 +366,25 @@ func (s *Server) orderLetsEncrypt(w http.ResponseWriter, r *http.Request, user, 
 	if err := s.record(r, "ssl.letsencrypt", site, ispError(s.ISP.Do(r.Context(), "letsencrypt.generate", user, v))); err != nil {
 		return err
 	}
-	if redirect {
-		s.redirectWhenIssued(user, site, v.Get("crtname"))
+	if current != "" {
+		if err := s.ISP.Do(r.Context(), "webdomain.edit", user, url.Values{"elid": {site}, "secure": {"on"}, "ssl_cert": {current}}); err != nil {
+			s.Log.Warn("could not put the working certificate back", "site", site, "certificate", current, "error", err)
+		}
 	}
+	s.installWhenIssued(user, site, v.Get("crtname"), redirect, current != "")
 	httpx.JSON(w, http.StatusAccepted, map[string]any{"status": "requested", "certificate": v.Get("crtname")})
 	return nil
 }
 
-// redirectWhenIssued turns on HTTP -> HTTPS for site once crt is issued (a few
-// minutes at most; given up after 15). Until then the site keeps answering on
-// HTTP, so visitors never meet the self-signed stand-in through a redirect.
-func (s *Server) redirectWhenIssued(user, site, crt string) {
+// installWhenIssued finishes an order once crt is issued (a few minutes at
+// most; given up after 15): the certificate goes on the site if the site was
+// kept on its previous one, and HTTP -> HTTPS is turned on if asked. Until then
+// the site keeps answering as before, so visitors never meet the self-signed
+// stand-in through a redirect.
+func (s *Server) installWhenIssued(user, site, crt string, redirect, assign bool) {
+	if !redirect && !assign {
+		return
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 16*time.Minute)
 		defer cancel()
@@ -361,7 +407,15 @@ func (s *Server) redirectWhenIssued(user, site, crt string) {
 				case "failed":
 					return
 				default:
-					_ = s.ISP.Do(ctx, "webdomain.edit", user, url.Values{"elid": {site}, "redirect_http": {"on"}})
+					v := url.Values{"elid": {site}}
+					if assign {
+						v.Set("secure", "on")
+						v.Set("ssl_cert", crt)
+					}
+					if redirect {
+						v.Set("redirect_http", "on")
+					}
+					_ = s.ISP.Do(ctx, "webdomain.edit", user, v)
 					return
 				}
 			}

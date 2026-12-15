@@ -71,6 +71,8 @@ const uz: Messages = {
     ssl_names_mismatch: "Bu sertifikat ushbu sayt uchun emas.",
     cert_in_use: "Bu sertifikat saytda ishlatilmoqda. Avval saytga boshqa sertifikat o'rnating.",
     dns_not_pointing: "Domen DNS'i hali bu serverga qaratilmagan.",
+    zone_reserved:
+      "xosting.net manzillari har bir hostingga avtomatik beriladi va boshqa mijozlarniki bo'lishi mumkin. O'zingizning domeningizni qo'shing (masalan, mysite.uz).",
     password: {
       short: "Kamida 10 ta belgi",
       long: "Ko'pi bilan 64 ta belgi",

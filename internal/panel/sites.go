@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
+	"github.com/shamshodbekdev/mobil-panel/internal/hosting"
 	"github.com/shamshodbekdev/mobil-panel/internal/ispmgr"
 	"github.com/shamshodbekdev/mobil-panel/internal/platform/httpx"
 )
@@ -105,6 +107,30 @@ func onOff(b bool) string {
 	return "off"
 }
 
+// platformZone is the zone of the free addresses ("xosting.net" for xs12.xosting.net).
+func platformZone(a *hosting.Account) string {
+	if a.FreeSubdomain == nil {
+		return ""
+	}
+	if _, zone, ok := strings.Cut(*a.FreeSubdomain, "."); ok {
+		return zone
+	}
+	return ""
+}
+
+// platformName reports a name in the free-address zone that is not the
+// account's own: those are handed out one per hosting, and a customer taking
+// one would take another customer's address (and spend the zone's Let's
+// Encrypt allowance).
+func platformName(a *hosting.Account, name string) bool {
+	zone := platformZone(a)
+	if zone == "" || (name != zone && !strings.HasSuffix(name, "."+zone)) {
+		return false
+	}
+	own := name == a.Domain || name == "www."+a.Domain || (a.FreeSubdomain != nil && name == *a.FreeSubdomain)
+	return !own
+}
+
 // DefaultPHPVersion is the PHP of a new site when none is chosen. The customer
 // can change it on the site's page.
 const DefaultPHPVersion = "7.4"
@@ -124,6 +150,10 @@ func (s *Server) siteCreate(w http.ResponseWriter, r *http.Request) error {
 	name, ok := domain(in.Name)
 	if !ok {
 		return httpx.Validation(map[string]string{"name": "enter a domain such as example.uz"})
+	}
+	if platformName(a, name) {
+		return httpx.NewError(http.StatusConflict, "zone_reserved",
+			"Addresses under "+platformZone(a)+" are given out by xosting.net with each hosting. Add your own domain instead.")
 	}
 	if in.PHPVersion != "" && !phpRE.MatchString(in.PHPVersion) {
 		return httpx.Validation(map[string]string{"php_version": "unknown PHP version"})

@@ -68,6 +68,8 @@ const en = {
     ssl_names_mismatch: "This certificate is not for this site.",
     cert_in_use: "A site uses this certificate. Put another one on the site first.",
     dns_not_pointing: "The domain's DNS does not point at this server yet.",
+    zone_reserved:
+      "xosting.net addresses come with each hosting automatically and may belong to other customers. Add your own domain instead (for example mysite.uz).",
     password: {
       short: "At least 10 characters",
       long: "At most 64 characters",
