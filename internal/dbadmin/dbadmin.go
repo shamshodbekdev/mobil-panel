@@ -5,7 +5,8 @@
 // sending that form (and the password) to the phone, the panel signs in on
 // the server side and gives the phone only phpMyAdmin's session cookies:
 //
-//  1. a one-time ISPmanager key for the user (session.newkey) becomes a session;
+//  1. the administrator opens a session of the user (su: not logged as the
+//     user's sign-in, so ISPmanager does not warn them about the panel's address);
 //  2. that session asks ISPmanager's dbadmin for the database user's sign-in;
 //  3. the panel signs in to phpMyAdmin with it, as a browser would (with the
 //     login form's CSRF token), and keeps the cookies phpMyAdmin sets;
@@ -14,10 +15,7 @@ package dbadmin
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/tls"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -29,9 +27,9 @@ import (
 	"time"
 )
 
-// Admin is the part of the ISPmanager client used to create a one-time key.
+// Admin is the part of the ISPmanager client that opens a session of a user.
 type Admin interface {
-	Do(ctx context.Context, fn, user string, params url.Values) error
+	UserSession(ctx context.Context, user string) (string, error)
 }
 
 // Options configure an Opener.
@@ -153,33 +151,13 @@ func (o *Opener) do(req *http.Request, jar *cookies) (*http.Response, []byte, er
 	return resp, body, nil
 }
 
-// ispSession turns a one-time key into an ISPmanager session of user.
+// ispSession opens an ISPmanager session of user.
 func (o *Opener) ispSession(ctx context.Context, user string) (string, error) {
-	buf := make([]byte, 24)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	key := hex.EncodeToString(buf)
-	if err := o.admin.Do(ctx, "session.newkey", "", url.Values{"username": {user}, "key": {key}}); err != nil {
-		return "", fmt.Errorf("dbadmin: session key: %w", err)
-	}
-	_, body, err := o.get(ctx, o.ispURL(url.Values{
-		"func": {"auth"}, "username": {user}, "key": {key}, "out": {"json"},
-	}, "/ispmgr"), nil)
+	sid, err := o.admin.UserSession(ctx, user)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("dbadmin: session: %w", err)
 	}
-	var doc struct {
-		Doc struct {
-			Auth struct {
-				ID string `json:"$id"`
-			} `json:"auth"`
-		} `json:"doc"`
-	}
-	if json.Unmarshal(body, &doc) != nil || doc.Doc.Auth.ID == "" {
-		return "", fmt.Errorf("dbadmin: ISPmanager did not accept the session key")
-	}
-	return doc.Doc.Auth.ID, nil
+	return sid, nil
 }
 
 func (o *Opener) logout(sid string) {

@@ -20,22 +20,19 @@ const (
 )
 
 type fakeAdmin struct {
-	mu   sync.Mutex
-	keys map[string]string // key -> user
-	err  error
+	mu       sync.Mutex
+	sessions map[string]string // session -> user
+	err      error
 }
 
-func (a *fakeAdmin) Do(_ context.Context, fn, su string, p url.Values) error {
+func (a *fakeAdmin) UserSession(_ context.Context, u string) (string, error) {
 	if a.err != nil {
-		return a.err
-	}
-	if fn != "session.newkey" || su != "" {
-		return fmt.Errorf("unexpected %s as %q", fn, su)
+		return "", a.err
 	}
 	a.mu.Lock()
-	a.keys[p.Get("key")] = p.Get("username")
-	a.mu.Unlock()
-	return nil
+	defer a.mu.Unlock()
+	a.sessions["sess-1"] = u
+	return "sess-1", nil
 }
 
 type world struct {
@@ -47,24 +44,17 @@ type world struct {
 }
 
 func newWorld(t *testing.T) *world {
-	w := &world{admin: &fakeAdmin{keys: map[string]string{}}}
+	w := &world{admin: &fakeAdmin{sessions: map[string]string{}}}
 	w.isp = httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		switch {
-		case r.URL.Path == "/ispmgr" && q.Get("func") == "auth":
-			w.admin.mu.Lock()
-			who, ok := w.admin.keys[q.Get("key")]
-			delete(w.admin.keys, q.Get("key")) // single use
-			w.admin.mu.Unlock()
-			if !ok || who != q.Get("username") {
-				io.WriteString(rw, `{"doc":{"error":{"$type":"auth"}}}`)
-				return
-			}
-			io.WriteString(rw, `{"doc":{"auth":{"$id":"sess-1","$level":"16"}}}`)
 		case r.URL.Path == "/ispmgr" && q.Get("func") == "logon":
 			w.loggedOut = q.Get("auth") == "sess-1"
 		case r.URL.Path == "/mancgi/dbadmin":
-			if q.Get("auth") != "sess-1" || q.Get("elid") != pair {
+			w.admin.mu.Lock()
+			who := w.admin.sessions[q.Get("auth")]
+			w.admin.mu.Unlock()
+			if who != user || q.Get("elid") != pair {
 				io.WriteString(rw, "Type: 'value' Object: 'auth' Value: ''")
 				return
 			}

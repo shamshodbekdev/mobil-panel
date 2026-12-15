@@ -199,3 +199,21 @@ func TestValuesKeepsOnlyScalarFields(t *testing.T) {
 		}
 	}
 }
+
+func TestUserSessionIsTheAdministratorsSu(t *testing.T) {
+	c := server(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		// su as the administrator: no su= field, the user goes in elid
+		if r.PostForm.Get("func") != "su" || r.PostForm.Get("elid") != "uxs1" || r.PostForm.Get("su") != "" {
+			t.Errorf("form = %v", r.PostForm)
+		}
+		io.WriteString(w, `{"doc":{"auth":{"$id":"abc123","$level":"16"}}}`)
+	})
+	sid, err := c.UserSession(context.Background(), "uxs1")
+	if err != nil || sid != "abc123" {
+		t.Fatalf("sid = %q err = %v", sid, err)
+	}
+	if _, err := c.UserSession(context.Background(), "../root"); err == nil {
+		t.Error("an invalid user name was accepted")
+	}
+}

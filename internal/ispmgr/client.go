@@ -176,6 +176,28 @@ func (c *Client) Call(ctx context.Context, fn, user string, params url.Values) (
 	return envelope.Doc, nil
 }
 
+// UserSession opens an ISPmanager session of user for the browser-only parts of
+// ISPmanager (dbadmin). It is the administrator's su, not a sign-in: ISPmanager
+// does not log it as the user's last login, so the user is not warned about a
+// "login" from the panel's own address the next time they sign in.
+// The caller closes it with func=logon.
+func (c *Client) UserSession(ctx context.Context, user string) (string, error) {
+	if !validUser.MatchString(user) {
+		return "", fmt.Errorf("ispmgr: invalid user name %q", user)
+	}
+	doc, err := c.Call(ctx, "su", "", url.Values{"elid": {user}})
+	if err != nil {
+		return "", err
+	}
+	var auth struct {
+		ID string `json:"$id"`
+	}
+	if json.Unmarshal(doc["auth"], &auth) != nil || auth.ID == "" {
+		return "", fmt.Errorf("%w: su gave no session", ErrUnavailable)
+	}
+	return auth.ID, nil
+}
+
 // Do is Call for actions (sok=ok) whose response body is not needed.
 func (c *Client) Do(ctx context.Context, fn, user string, params url.Values) error {
 	p := url.Values{}
