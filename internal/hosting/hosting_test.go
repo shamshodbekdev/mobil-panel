@@ -19,6 +19,7 @@ const (
 	mine    = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 	theirs  = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 	gone    = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+	resold  = "dddddddd-dddd-dddd-dddd-dddddddddddd"
 )
 
 func fake(t *testing.T, hits *int32) *Client {
@@ -26,6 +27,7 @@ func fake(t *testing.T, hits *int32) *Client {
 		mine:   {ID: mine, UserID: me, PanelUser: "uxs1a2b3c", Status: "active", Domain: "site.uz"},
 		theirs: {ID: theirs, UserID: someone, PanelUser: "uxs9z8y7x", Status: "active"},
 		gone:   {ID: gone, UserID: me, PanelUser: "uxs000001", Status: "terminated"},
+		resold: {ID: resold, UserID: me, PanelUser: "r1a2b3c4", Status: "active", Domain: "r1a2b3c4", IsReseller: true},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(hits, 1)
@@ -107,5 +109,19 @@ func TestUpstreamFailureIsUnavailable(t *testing.T) {
 	_, err := New(srv.URL, time.Second, time.Minute).Get(context.Background(), caller, mine)
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestResellerAccountsAreNotPanelAccounts(t *testing.T) {
+	var hits int32
+	c := fake(t, &hits)
+	if _, err := c.Get(context.Background(), caller, resold); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("reseller account: %v", err)
+	}
+	list, _ := c.List(context.Background(), caller)
+	for _, a := range list {
+		if a.ID == resold {
+			t.Fatal("reseller listed")
+		}
 	}
 }

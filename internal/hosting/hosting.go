@@ -29,9 +29,11 @@ const (
 
 // Account is the part of a hosting account the panel needs.
 type Account struct {
-	ID            string  `json:"id"`
-	UserID        string  `json:"user_id"`
-	PlanCode      string  `json:"plan_code"`
+	ID       string `json:"id"`
+	UserID   string `json:"user_id"`
+	PlanCode string `json:"plan_code"`
+	// an ISPmanager reseller: no sites of its own, so nothing for this panel to manage
+	IsReseller    bool    `json:"is_reseller"`
 	Domain        string  `json:"domain"`
 	FreeSubdomain *string `json:"free_subdomain"`
 	PanelUser     string  `json:"panel_username"`
@@ -107,7 +109,7 @@ func (c *Client) get(ctx context.Context, p *auth.Principal, path string, out an
 }
 
 func (c *Client) owned(p *auth.Principal, a *Account) bool {
-	return a.UserID == p.UserID && panelUserRE.MatchString(a.PanelUser)
+	return a.UserID == p.UserID && panelUserRE.MatchString(a.PanelUser) && !a.IsReseller
 }
 
 // List returns the caller's accounts that exist on the panel (not terminated or failed).
