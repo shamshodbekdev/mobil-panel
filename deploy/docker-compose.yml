@@ -57,6 +57,9 @@ services:
       PHPMYADMIN_URL: ${PHPMYADMIN_URL-https://m.xosting.net/dbadmin/}
     volumes:
       - /run/xosting-fsagent:/run/xosting-fsagent:ro
+    # the panel's API on this host directly (a CDN in front of the name does not pass port 1455)
+    extra_hosts:
+      - "${ANVIS_PANEL_HOST:-anvis.xosting.net}:host-gateway"
 
   insights:
     <<: *hardening
@@ -71,6 +74,9 @@ services:
       ISPMANAGER_URL: ${ISPMANAGER_URL:?}
       ISPMANAGER_USERNAME: ${ISPMANAGER_USERNAME:?}
       ISPMANAGER_PASSWORD: ${ISPMANAGER_PASSWORD:?}
+    # the panel's API on this host directly (a CDN in front of the name does not pass port 1455)
+    extra_hosts:
+      - "${ANVIS_PANEL_HOST:-anvis.xosting.net}:host-gateway"
 
   web:
     <<: *hardening

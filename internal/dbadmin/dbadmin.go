@@ -34,7 +34,7 @@ type Admin interface {
 
 // Options configure an Opener.
 type Options struct {
-	ISPURL    string // https://isp.example.com:1500
+	ISPURL    string // the panel's API, e.g. https://panel.example.com:1455
 	VerifyISP bool
 	// PMAURL is phpMyAdmin as the phone reaches it, ending in "/": https://m.example.com/dbadmin/
 	PMAURL    string
